@@ -1523,9 +1523,9 @@ function ArticleGuide({
 }) {
   const [unknownCharacter, setUnknownCharacter] = useState<string | null>(null);
   function linkedText(value: string) {
-    return value.split(/([\u3400-\u9fff]+)/g).flatMap((part, index) => {
+    return value.split(/([\u3400-\u9fff]+)/g).flatMap<React.ReactNode>((part, index) => {
       if (!/^[\u3400-\u9fff]+$/.test(part)) return [part];
-      const result = [];
+      const result: React.ReactNode[] = [];
       let offset = 0;
       while (offset < part.length) {
         let match: Word | undefined;
