@@ -1464,3 +1464,6 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
   cursor: pointer;
 }
 .flashcard-meta .tone-hint-setting input { width: 46px; }
+
+/* Inline dictionary links must not inherit mobile button touch-target height. */
+.article-reader button.examples-character { appearance: none; -webkit-appearance: none; display: inline; min-height: 0; min-width: 0; height: auto; width: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font: inherit; line-height: inherit; vertical-align: baseline; text-decoration: underline dotted !important; text-decoration-thickness: 1px !important; text-underline-offset: 2px; }
