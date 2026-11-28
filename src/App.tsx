@@ -322,6 +322,8 @@ function App() {
         {tab === "guide" && (
           <ArticleGuide
             progress={articleProgress}
+            onSelectWord={setSelectedWord}
+            onResetArticle={(id) => setArticleProgress(current => { const next = { ...current }; delete next[id]; return next; })}
             speechRate={settings.speechRate}
             onPractice={(wordIds, title) => openListSession(`article:${title}`, wordIds, title)}
             onProgress={(articleId, patch) => (
@@ -1508,13 +1510,38 @@ function ArticleGuide({
   onProgress,
   onQuiz,
   onPractice,
+  onSelectWord,
+  onResetArticle,
 }: {
   progress: ArticleProgressMap;
+  onSelectWord: (word: Word) => void;
+  onResetArticle: (id: string) => void;
   speechRate: number;
   onProgress: (articleId: string, patch: { read?: boolean; understood?: boolean }) => void;
   onQuiz: (articleId: string, correct: boolean) => void;
   onPractice: (wordIds: number[], title: string) => void;
 }) {
+  const [unknownCharacter, setUnknownCharacter] = useState<string | null>(null);
+  function linkedText(value: string) {
+    return value.split(/([\u3400-\u9fff]+)/g).flatMap((part, index) => {
+      if (!/^[\u3400-\u9fff]+$/.test(part)) return [part];
+      const result = [];
+      let offset = 0;
+      while (offset < part.length) {
+        let match: Word | undefined;
+        let length = part.length - offset;
+        for (; length > 0; length--) {
+          match = words.find(word => word.hanzi === part.slice(offset, offset + length));
+          if (match) break;
+        }
+        const token = match ? match.hanzi : part[offset];
+        const entry = match;
+        result.push(<button type="button" className="examples-character" style={{font: "inherit", color: "inherit", padding: 0, display: "inline", textDecoration: "underline"}} key={`${index}-${offset}`} onClick={() => entry ? onSelectWord(entry) : setUnknownCharacter(token)} aria-label={`Bekijk ${token}`}>{token}</button>);
+        offset += token.length;
+      }
+      return result;
+    });
+  }
   const [selected, setSelected] = useState<Article | null>(null);
   const [level, setLevel] = useState<"Alles" | ArticleLevel>("Alles");
   const [kind, setKind] = useState<"Alles" | ArticleKind>("Alles");
@@ -1561,19 +1588,20 @@ function ArticleGuide({
           <div className="article-title-character" aria-hidden="true">{selected.chineseTitle}</div>
           <p className="eyebrow">Onderwerp {selected.order} van {articles.length}</p>
           <h1>{selected.title}</h1>
-          <p className="article-lead">{selected.summary}</p>
+          {(itemProgress.read || itemProgress.understood || itemProgress.quizAttempts) ? <button type="button" className="article-back" onClick={() => { onResetArticle(selected.id); setExerciseAnswers({}); }}>↺ Voortgang resetten</button> : null}
+          <p className="article-lead">{linkedText(selected.summary)}</p>
         </header>
 
         <section className="article-body">
           <h2>Uitleg</h2>
-          {selected.explanation.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+          {selected.explanation.map((paragraph) => <p key={paragraph}>{linkedText(paragraph)}</p>)}
         </section>
 
         {selected.deepDive?.length ? (
           <section className="article-body deep-dive-card">
             <p className="eyebrow">Meer diepgang</p>
             <h2>Nuance en werkelijk gebruik</h2>
-            {selected.deepDive.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+            {selected.deepDive.map((paragraph) => <p key={paragraph}>{linkedText(paragraph)}</p>)}
           </section>
         ) : null}
 
@@ -1582,8 +1610,8 @@ function ArticleGuide({
           <div className="pattern-list">
             {selected.patterns.map((pattern) => (
               <div key={pattern.formula}>
-                <strong>{pattern.formula}</strong>
-                <p>{pattern.meaning}</p>
+                <strong>{linkedText(pattern.formula)}</strong>
+                <p>{linkedText(pattern.meaning)}</p>
               </div>
             ))}
           </div>
@@ -1595,11 +1623,11 @@ function ArticleGuide({
             {selected.examples.map((example) => (
               <div key={`${example.chinese}-${example.pinyin}`} className="article-example">
                 <div>
-                  <strong>{example.chinese}</strong>
+                  <strong>{linkedText(example.chinese)}</strong>
                   <span>{example.pinyin}</span>
                   <p>{example.dutch}</p>
-                  {example.note && <small>{example.note}</small>}
-                  {example.analysis && <small className="example-analysis">{example.analysis}</small>}
+                  {example.note && <small>{linkedText(example.note)}</small>}
+                  {example.analysis && <small className="example-analysis">{linkedText(example.analysis)}</small>}
                 </div>
                 <button
                   className="article-audio"
@@ -1616,7 +1644,7 @@ function ArticleGuide({
         <section className="article-body remember-card">
           <h2>Onthoud dit</h2>
           <ul>
-            {selected.remember.map((item) => <li key={item}>{item}</li>)}
+            {selected.remember.map((item) => <li key={item}>{linkedText(item)}</li>)}
           </ul>
         </section>
 
@@ -1625,7 +1653,7 @@ function ArticleGuide({
             <p className="eyebrow">Vermijd deze fouten</p>
             <h2>Veelgemaakte fouten</h2>
             <ul>
-              {selected.pitfalls.map((item) => <li key={item}>{item}</li>)}
+              {selected.pitfalls.map((item) => <li key={item}>{linkedText(item)}</li>)}
             </ul>
           </section>
         ) : null}
@@ -1635,7 +1663,7 @@ function ArticleGuide({
             <p className="eyebrow">Actief verwerken</p>
             <h2>Zo oefen je dit onderwerp</h2>
             <ol>
-              {selected.practiceSteps.map((item) => <li key={item}>{item}</li>)}
+              {selected.practiceSteps.map((item) => <li key={item}>{linkedText(item)}</li>)}
             </ol>
           </section>
         ) : null}
@@ -1648,7 +1676,7 @@ function ArticleGuide({
                 <div key={`${line.speaker}-${index}`}>
                   <span>{line.speaker}</span>
                   <div>
-                    <strong>{line.chinese}</strong>
+                    <strong>{linkedText(line.chinese)}</strong>
                     <small>{line.pinyin}</small>
                     <p>{line.dutch}</p>
                   </div>
@@ -1663,7 +1691,7 @@ function ArticleGuide({
           <section className="article-body culture-card">
             <p className="eyebrow">Taal in context</p>
             <h2>Cultuur- en gebruiksnotitie</h2>
-            {selected.culture.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+            {selected.culture.map((paragraph) => <p key={paragraph}>{linkedText(paragraph)}</p>)}
           </section>
         ) : null}
 
@@ -1677,7 +1705,7 @@ function ArticleGuide({
                 const answered = chosen !== undefined;
                 return (
                   <div key={exercise.question} className="article-exercise">
-                    <strong>{exercise.question}</strong>
+                    <strong>{linkedText(exercise.question)}</strong>
                     <div>
                       {exercise.options.map((option, optionIndex) => (
                         <button
@@ -1695,7 +1723,7 @@ function ArticleGuide({
                         </button>
                       ))}
                     </div>
-                    {answered && <p className={chosen === exercise.answer ? "exercise-good" : "exercise-try"}>{exercise.explanation}</p>}
+                    {answered && <p className={chosen === exercise.answer ? "exercise-good" : "exercise-try"}>{linkedText(exercise.explanation)}</p>}
                   </div>
                 );
               })}
@@ -1720,7 +1748,7 @@ function ArticleGuide({
             <div className="related-word-grid">
               {relatedWords.map((word) => (
                 <div key={word.id}>
-                  <strong>{word.hanzi}</strong>
+                  <strong>{linkedText(word.hanzi)}</strong>
                   <span>{word.pinyin}</span>
                   <small>{word.meaningNl}</small>
                 </div>
@@ -1774,6 +1802,7 @@ function ArticleGuide({
             </button>
           ) : <span />}
         </nav>
+        {unknownCharacter && createPortal(<div className="examples-modal-backdrop" onClick={() => setUnknownCharacter(null)}><section className="examples-writing-panel" role="dialog" aria-modal="true" aria-label={`Karakter ${unknownCharacter}`} onClick={event => event.stopPropagation()}><button type="button" className="examples-writing-close" onClick={() => setUnknownCharacter(null)} aria-label="Sluiten">×</button><h3>{unknownCharacter}</h3><p>{literalGlosses[unknownCharacter] || "Geen afzonderlijk woord in de woordenlijst."}</p><StrokeOrderPreview hanzi={unknownCharacter}/></section></div>, document.body)}
       </article>
     );
   }
