@@ -7,7 +7,7 @@ type Tone = 1 | 2 | 3 | 4 | 5;
 const COLORS: Record<1 | 2 | 3 | 4, string> = {
   1: "#449B95",
   2: "#5C6DC2",
-  3: "#CD8253",
+  3: "#806900",
   4: "#BC4E49",
 };
 
