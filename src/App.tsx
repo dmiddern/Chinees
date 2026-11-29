@@ -1536,7 +1536,7 @@ function ArticleGuide({
         }
         const token = match ? match.hanzi : part[offset];
         const entry = match;
-        result.push(<button type="button" className="examples-character" style={{font: "inherit", color: "inherit", padding: 0, display: "inline", textDecoration: "underline"}} key={`${index}-${offset}`} onClick={() => entry ? onSelectWord(entry) : setUnknownCharacter(token)} aria-label={`Bekijk ${token}`}>{token}</button>);
+        result.push(<button type="button" className="examples-character" style={{font: "inherit", color: "inherit", padding: 0, display: "inline", textDecoration: "underline", lineHeight: 1, verticalAlign: "baseline"}} key={`${index}-${offset}`} onClick={() => entry ? onSelectWord(entry) : setUnknownCharacter(token)} aria-label={`Bekijk ${token}`}>{token}</button>);
         offset += token.length;
       }
       return result;
@@ -1754,8 +1754,8 @@ function ArticleGuide({
             </div>
             <div className="related-word-grid">
               {relatedWords.map((word) => (
-                <div key={word.id}>
-                  <strong>{linkedText(word.hanzi)}</strong>
+                <div key={word.id} role="button" tabIndex={0} aria-label={`Open woordkaart voor ${word.hanzi}`} onClick={() => onSelectWord(word)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelectWord(word); } }} style={{cursor: "pointer"}}>
+                  <strong style={{lineHeight: 1.4, overflow: "visible", textDecoration: "none"}}>{word.hanzi}</strong>
                   <span>{word.pinyin}</span>
                   <small>{word.meaningNl}</small>
                 </div>
