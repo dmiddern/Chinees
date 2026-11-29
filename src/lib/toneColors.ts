@@ -26,10 +26,10 @@ const TONE_NAMES: Record<1 | 2 | 3 | 4, string> = {
 };
 
 const TONE_COLORS: Record<1 | 2 | 3 | 4, string> = {
-  1: "#449B95",
-  2: "#5C6DC2",
+  1: "#00852B",
+  2: "#005BE0",
   3: "#F4A261",
-  4: "#8B1E2D",
+  4: "#D90000",
 };
 
 const EXCLUDED_SELECTOR = ".brand, .bottom-nav, .stroke-order-preview, .hanzi-writer, .mandarin-tone-char, canvas, svg, script, style, textarea, input";

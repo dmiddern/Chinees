@@ -5,10 +5,10 @@ import type { Word } from "../types";
 type Tone = 1 | 2 | 3 | 4 | 5;
 
 const COLORS: Record<1 | 2 | 3 | 4, string> = {
-  1: "#449B95",
-  2: "#5C6DC2",
+  1: "#00852B",
+  2: "#005BE0",
   3: "#F4A261",
-  4: "#8B1E2D",
+  4: "#D90000",
 };
 
 const HANZI = /[\u3400-\u9fff]/;
