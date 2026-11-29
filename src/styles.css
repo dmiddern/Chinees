@@ -910,13 +910,13 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 
 
 /* Tone palette tuned for readable contrast on the default warm background. */
-:root{--tone-1:#24796f;--tone-2:#4459aa;--tone-3:#806900;--tone-4:#a43c39}
+:root{--tone-1:#24796f;--tone-2:#4459aa;--tone-3:#806900;--tone-4:#d90000}
 /* Words reference: compact mobile-first layout, with the existing warm palette. */
 :root[data-app-theme="dark"]{
   color-scheme:dark;
   --background:#24211f;--surface:#332e2a;--primary:#f0e9e2;--secondary:#bfb1a6;
   --accent:#c28e76;--accent-hover:#d4a38b;--border:#554940;--success:#92b8ad;--warning:#dbac7d;--error:#d39189;
-  --tone-1:#73c4bb;--tone-2:#9eafff;--tone-3:#e2c74b;--tone-4:#ed8d89;
+  --tone-1:#73c4bb;--tone-2:#9eafff;--tone-3:#e2c74b;--tone-4:#ff6060;
 }
 :root[data-app-theme="dark"] body,
 :root[data-app-theme="dark"] .app-shell{background:var(--background);color:var(--primary)}
@@ -978,7 +978,7 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 .words-tone-row>span:last-child{font-size:18px;font-weight:800;text-align:right}
 .words-tone-swatch{width:14px;height:14px;border-radius:50%}
 .mandarin-tone-one{background:var(--tone-1,#449b95)}.mandarin-tone-two{background:var(--tone-2,#5c6dc2)}
-.mandarin-tone-three{background:var(--tone-3,#806900)}.mandarin-tone-four{background:var(--tone-4,#bc4e49)}
+.mandarin-tone-three{background:var(--tone-3,#806900)}.mandarin-tone-four{background:var(--tone-4,#d90000)}
 .mandarin-tone-neutral{background:var(--secondary)}
 .word-sheet-lists{margin:14px 0;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
 .word-sheet-lists summary{cursor:pointer;font-size:13px;font-weight:800;min-height:30px}

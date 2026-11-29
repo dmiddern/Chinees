@@ -29,7 +29,7 @@ const TONE_COLORS: Record<1 | 2 | 3 | 4, string> = {
   1: "#449B95",
   2: "#5C6DC2",
   3: "#806900",
-  4: "#BC4E49",
+  4: "#D90000",
 };
 
 const EXCLUDED_SELECTOR = ".brand, .bottom-nav, .stroke-order-preview, .hanzi-writer, .mandarin-tone-char, canvas, svg, script, style, textarea, input";
