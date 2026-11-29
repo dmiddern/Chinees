@@ -1560,9 +1560,10 @@ function ArticleGuide({
   const percentage = Math.round((understoodCount / articles.length) * 100);
 
   function openArticle(item: Article) {
-    setSelected(item);
-    setExerciseAnswers({});
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    flushSync(() => { setSelected(item); setExerciseAnswers({}); setUnknownCharacter(null); });
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+    requestAnimationFrame(() => { window.scrollTo({ top: 0, left: 0, behavior: "instant" }); });
   }
 
   if (selected) {
@@ -1588,7 +1589,13 @@ function ArticleGuide({
           <div className="article-title-character" aria-hidden="true">{selected.chineseTitle}</div>
           <p className="eyebrow">Onderwerp {selected.order} van {articles.length}</p>
           <h1>{selected.title}</h1>
-          {(itemProgress.read || itemProgress.understood || itemProgress.quizAttempts) ? <button type="button" className="article-back" onClick={() => { onResetArticle(selected.id); setExerciseAnswers({}); }}>↺ Voortgang resetten</button> : null}
+          <label style={{display: "inline-flex", alignItems: "center", gap: 8, position: "relative", zIndex: 2, margin: "8px 0 12px", cursor: "pointer", fontSize: 14}}>
+            <input type="checkbox" checked={itemProgress.understood} onChange={(event) => {
+              if (event.target.checked) onProgress(selected.id, { read: true, understood: true });
+              else { onResetArticle(selected.id); setExerciseAnswers({}); }
+            }} />
+            Afgerond
+          </label>
           <p className="article-lead">{linkedText(selected.summary)}</p>
         </header>
 
@@ -1759,34 +1766,6 @@ function ArticleGuide({
             </button>
           </section>
         ) : null}
-
-        <section className="article-check">
-          <div>
-            <p className="eyebrow">Jouw voortgang</p>
-            <h2>Ben je mee?</h2>
-          </div>
-          <label className={itemProgress.read ? "checked" : ""}>
-            <input
-              type="checkbox"
-              checked={itemProgress.read}
-              onChange={(event) => onProgress(selected.id, {
-                read: event.target.checked,
-                understood: event.target.checked ? itemProgress.understood : false,
-              })}
-            />
-            <span aria-hidden="true">{itemProgress.read ? "✓" : ""}</span>
-            Ik heb dit gelezen
-          </label>
-          <label className={itemProgress.understood ? "checked understood" : ""}>
-            <input
-              type="checkbox"
-              checked={itemProgress.understood}
-              onChange={(event) => onProgress(selected.id, { understood: event.target.checked })}
-            />
-            <span aria-hidden="true">{itemProgress.understood ? "✓" : ""}</span>
-            Ik begrijp dit concept
-          </label>
-        </section>
 
         <nav className="article-pagination" aria-label="Vorige en volgende onderwerp">
           {previous ? (
