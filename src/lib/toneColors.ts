@@ -28,8 +28,8 @@ const TONE_NAMES: Record<1 | 2 | 3 | 4, string> = {
 const TONE_COLORS: Record<1 | 2 | 3 | 4, string> = {
   1: "#449B95",
   2: "#5C6DC2",
-  3: "#806900",
-  4: "#D90000",
+  3: "#F4A261",
+  4: "#8B1E2D",
 };
 
 const EXCLUDED_SELECTOR = ".brand, .bottom-nav, .stroke-order-preview, .hanzi-writer, .mandarin-tone-char, canvas, svg, script, style, textarea, input";

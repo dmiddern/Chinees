@@ -7,8 +7,8 @@ type Tone = 1 | 2 | 3 | 4 | 5;
 const COLORS: Record<1 | 2 | 3 | 4, string> = {
   1: "#449B95",
   2: "#5C6DC2",
-  3: "#806900",
-  4: "#D90000",
+  3: "#F4A261",
+  4: "#8B1E2D",
 };
 
 const HANZI = /[\u3400-\u9fff]/;
