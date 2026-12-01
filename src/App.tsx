@@ -1085,7 +1085,7 @@ function Learn({
               {currentResult?.reason === "writing" && <p role="status">{currentResult.correct ? "✓ 汉字 correct" : "✕ 汉字 fout"}</p>}
               {currentResult?.reason !== "revealed" && pinyinCorrect === true && <p className="pinyin-feedback-correct" role="status">{combined ? "✓ Pinyin correct" : "✓ Correct!"}</p>}
               {feedback && <section className="pinyin-feedback-error" role="status" aria-label="Antwoord verbeteren">
-                <p>Jouw antwoord: <b>{displayPinyinTones(feedbackInput)}</b></p>
+                <p>Jouw antwoord: <b>{displayPinyinTones(feedbackInput, feedback.expected)}</b></p>
                 <p>Juiste antwoord: <b>{displayPinyinTones(feedback.expected)}</b></p>
                 <ul>{feedback.details.map((detail,index) => <li key={index}>{detail}</li>)}</ul>
               </section>}

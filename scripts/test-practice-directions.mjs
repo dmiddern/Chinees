@@ -148,9 +148,9 @@ console.log("Tone-only practice: syllables, neutral tone, umlaut, checks and per
 
 const { displayPinyinTones } = await import('../src/lib/practiceDirections.ts');
 for (const [input, expected] of [
-  ['fei3 ji1','fěi jī'], ['fei1ji1','fēi jī'], ['ma1 ma5','mā ma'], ['ma0','ma'],
+  ['fei3 ji1','fěi jī'], ['fei1ji1','fēijī'], ['ma1 ma5','mā ma'], ['ma0','ma'],
   ['lv4','lǜ'], ['gui3','guǐ'], ['liu2','liú'], ['ou1','ōu'],
-  ['wanr2','wánr'], ['nǐ hǎo','nǐ hǎo'], ['not pinyin9','not pinyin9'], ['ni3hao4','nǐ hào']
+  ['wanr2','wánr'], ['nǐ hǎo','nǐ hǎo'], ['not pinyin9','not pinyin9'], ['ni3hao4','nǐhào']
 ]) assert.equal(displayPinyinTones(input),expected,input);
 
 for (const [marked, numeric] of [
@@ -168,3 +168,13 @@ const learning = {id:249,hanzi:"学习",pinyin:"xuéxí",meaningNl:"leren"};
 assert.equal(checkPinyinAnswer("xue2 xi2",learning,"zh-tone",[learning]),true);
 assert.equal(checkPinyinAnswer("xu5 e2 xi2",learning,"zh-tone",[learning]),false);
 console.log("Written ue finals: correct segmentation, tone placement and grading passed.");
+
+assert.equal(displayPinyinTones("fei3 ji1","fēijī"),"fěijī");
+assert.equal(displayPinyinTones("xue3 xi2","xuéxí"),"xuěxí");
+assert.equal(displayPinyinTones("ma1 ma5","māma"),"māma");
+assert.equal(displayPinyinTones("ni2 hao3","nǐ hǎo"),"ní hǎo");
+assert.equal(displayPinyinTones("xi2 an1","xī’ān"),"xí’ān");
+assert.equal(displayPinyinTones("xi1'an1"),"xī'ān");
+assert.equal(displayPinyinTones("fei3 ji1","fēijí"),"fěijī");
+assert.equal(displayPinyinTones("fei3 qi1","fēijī"),"fěi qī");
+console.log("Pinyin feedback preserves dictionary word boundaries and apostrophes without changing selected tones.");

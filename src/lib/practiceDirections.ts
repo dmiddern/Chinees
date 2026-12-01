@@ -56,12 +56,12 @@ export function normalizePinyin(value: string): string {
 }
 
 /** Display numeric pinyin with standard tone marks, without correcting spelling or tone. */
-export function displayPinyinTones(value: string): string {
+export function displayPinyinTones(value: string, reference?: string): string {
   if (!/[0-5]/.test(value)) return value;
   const normalized = normalizePinyin(value);
   if (!normalized) return value;
   const marks = ["", "\u0304", "\u0301", "\u030c", "\u0300", ""];
-  return [...normalized.matchAll(/([a-zü]+)([1-5])/g)].map(([, spelling, tone]) => {
+  const marked = [...normalized.matchAll(/([a-zü]+)([1-5])/g)].map(([, spelling, tone]) => {
     const mark = marks[Number(tone)];
     if (!mark) return spelling;
     let index = spelling.indexOf("a");
@@ -70,7 +70,20 @@ export function displayPinyinTones(value: string): string {
     if (index < 0) index = Math.max(...[..."aeiouü"].map(vowel => spelling.lastIndexOf(vowel)));
     if (index < 0) index = 0; // Syllabic m or n.
     return (spelling.slice(0,index + 1) + mark + spelling.slice(index + 1)).normalize("NFC");
-  }).join(" ");
+  });
+  // Keep the dictionary's word boundaries if only the tones differ. Otherwise
+  // preserve the user's own separators rather than inventing new word breaks.
+  const spelling = (text: string) => normalizePinyin(text).replace(/[1-5]/g, "");
+  const template = reference && spelling(reference) === spelling(value) ? reference : value;
+  let offset = 0;
+  const formatted = template.split(/([\s'’·-]+)/).map(chunk => {
+    if (!chunk || /^[\s'’·-]+$/.test(chunk)) return chunk;
+    const count = (normalizePinyin(chunk).match(/[1-5]/g) || []).length;
+    const part = marked.slice(offset, offset + count).join("");
+    offset += count;
+    return part;
+  }).join("");
+  return offset === marked.length ? formatted : value;
 }
 
 export function matchingPromptWords(word: Word, direction: Direction, stored: Word[]): Word[] {
