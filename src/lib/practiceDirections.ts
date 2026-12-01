@@ -55,6 +55,24 @@ export function normalizePinyin(value: string): string {
  return result;
 }
 
+/** Display numeric pinyin with standard tone marks, without correcting spelling or tone. */
+export function displayPinyinTones(value: string): string {
+  if (!/[0-5]/.test(value)) return value;
+  const normalized = normalizePinyin(value);
+  if (!normalized) return value;
+  const marks = ["", "\u0304", "\u0301", "\u030c", "\u0300", ""];
+  return [...normalized.matchAll(/([a-zü]+)([1-5])/g)].map(([, spelling, tone]) => {
+    const mark = marks[Number(tone)];
+    if (!mark) return spelling;
+    let index = spelling.indexOf("a");
+    if (index < 0) index = spelling.indexOf("e");
+    if (index < 0 && spelling.includes("ou")) index = spelling.indexOf("o");
+    if (index < 0) index = Math.max(...[..."aeiouü"].map(vowel => spelling.lastIndexOf(vowel)));
+    if (index < 0) index = 0; // Syllabic m or n.
+    return (spelling.slice(0,index + 1) + mark + spelling.slice(index + 1)).normalize("NFC");
+  }).join(" ");
+}
+
 export function matchingPromptWords(word: Word, direction: Direction, stored: Word[]): Word[] {
  if (direction === "zh-tone") {
    const spelling = toneExerciseParts(word.pinyin).map(part => part.spelling).join(" ");

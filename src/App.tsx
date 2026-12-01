@@ -1,6 +1,6 @@
 import { exerciseKey, writingIsAccepted, recordPracticeResult, sessionMistakes, saveLastMistakes, loadLastMistakes, type ResultReason, type PracticeResult } from "./lib/practiceResults";
 import { applyPinyinTone, applyPinyinUmlaut } from "./lib/pinyinInput";
-import { formLabels, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer } from "./lib/practiceDirections";
+import { formLabels, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones } from "./lib/practiceDirections";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { wordsData } from "./data/words";
@@ -1083,8 +1083,8 @@ function Learn({
               {currentResult?.reason === "writing" && <p role="status">{currentResult.correct ? "✓ 汉字 correct" : "✕ 汉字 fout"}</p>}
               {currentResult?.reason !== "revealed" && pinyinCorrect === true && <p className="pinyin-feedback-correct" role="status">{combined ? "✓ Pinyin correct" : "✓ Correct!"}</p>}
               {feedback && <section className="pinyin-feedback-error" role="status" aria-label="Antwoord verbeteren">
-                <p>Jouw antwoord: <b>{feedbackInput}</b></p>
-                <p>Juiste antwoord: <b>{feedback.expected}</b></p>
+                <p>Jouw antwoord: <b>{displayPinyinTones(feedbackInput)}</b></p>
+                <p>Juiste antwoord: <b>{displayPinyinTones(feedback.expected)}</b></p>
                 <ul>{feedback.details.map((detail,index) => <li key={index}>{detail}</li>)}</ul>
               </section>}
               {promptMatches.length > 1 && <details><summary>Geldige opgeslagen antwoorden</summary>{promptMatches.map(candidate => <p key={candidate.id}>{candidate.hanzi} · {candidate.pinyin} · {candidate.meaningNl}</p>)}</details>}

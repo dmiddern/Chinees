@@ -145,3 +145,10 @@ tones = recordPracticeResult(tones,false,"tone",{input:"shi2"});
 assert.equal(sessionMistakes(tones).results[0].reason,"tone");
 saveLearningSession(tones); assert.deepEqual(loadLearningSession(),tones);
 console.log("Tone-only practice: syllables, neutral tone, umlaut, checks and persisted results passed.");
+
+const { displayPinyinTones } = await import('../src/lib/practiceDirections.ts');
+for (const [input, expected] of [
+  ['fei3 ji1','fěi jī'], ['fei1ji1','fēi jī'], ['ma1 ma5','mā ma'], ['ma0','ma'],
+  ['lv4','lǜ'], ['gui3','guǐ'], ['liu2','liú'], ['ou1','ōu'],
+  ['wanr2','wánr'], ['nǐ hǎo','nǐ hǎo'], ['not pinyin9','not pinyin9'], ['ni3hao4','nǐ hào']
+]) assert.equal(displayPinyinTones(input),expected,input);
