@@ -20,7 +20,7 @@ export function applyPinyinTone(value: string, start: number, end: number, tone:
       else spelling += plain[i] === "v" ? "ü" : plain[i];
     }
     positions.push(original.length);
-    const syllables = /(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])?(?:iang|iong|uang|ueng|ang|eng|ing|ong|iao|ian|uai|uan|uen|üan|üe|ün|ai|ei|ao|ou|an|en|ia|ie|iu|in|ua|uo|ui|un|[aeiouü])[0-5]?/g;
+    const syllables = /(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])?(?:iang|iong|uang|ueng|ang|eng|ing|ong|iao|ian|uai|uan|uen|üan|üe|ün|ai|ei|ao|ou|an|en|ia|ie|iu|in|ua|uo|ui|un|ue|[aeiouü])[0-5]?/g;
     for (const match of spelling.matchAll(syllables)) {
       tokens.push({ start: chunk.index + positions[match.index], end: chunk.index + positions[match.index + match[0].length], text: match[0] });
     }

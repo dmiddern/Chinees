@@ -152,3 +152,19 @@ for (const [input, expected] of [
   ['lv4','lǜ'], ['gui3','guǐ'], ['liu2','liú'], ['ou1','ōu'],
   ['wanr2','wánr'], ['nǐ hǎo','nǐ hǎo'], ['not pinyin9','not pinyin9'], ['ni3hao4','nǐ hào']
 ]) assert.equal(displayPinyinTones(input),expected,input);
+
+for (const [marked, numeric] of [
+  ["xuéxí","xue2 xi2"], ["juéde","jue2 de5"], ["yuèliang","yue4 liang5"],
+  ["quèdìng","que4 ding4"], ["xuéxiào","xue2 xiao4"], ["yīnyuè","yin1 yue4"]
+]) assert.equal(n(marked),numeric.replaceAll(" ",""),marked);
+assert.deepEqual(toneExerciseParts("xuéxí"),[{spelling:"xue",tone:"2"},{spelling:"xi",tone:"2"}]);
+assert.equal(toneExerciseAnswer(toneExerciseParts("xuéxí"),"22"),"xue2 xi2");
+assert.equal(displayPinyinTones("xue2 xi2"),"xué xí");
+assert.equal(tone("xue",3,3,2).value,"xué");
+assert.equal(tone("jue",3,3,2).value,"jué");
+assert.equal(tone("que",3,3,4).value,"què");
+assert.equal(tone("yue",3,3,4).value,"yuè");
+const learning = {id:249,hanzi:"学习",pinyin:"xuéxí",meaningNl:"leren"};
+assert.equal(checkPinyinAnswer("xue2 xi2",learning,"zh-tone",[learning]),true);
+assert.equal(checkPinyinAnswer("xu5 e2 xi2",learning,"zh-tone",[learning]),false);
+console.log("Written ue finals: correct segmentation, tone placement and grading passed.");

@@ -946,7 +946,9 @@ function Learn({
   const hanziStyle = { "--characters": Math.max([...word.hanzi].length, 1) } as React.CSSProperties;
   const promptMatches = matchingPromptWords(word, exercise.direction, words);
   const toneParts = toneOnly ? toneExerciseParts(word.pinyin) : [];
-  const toneSelection = toneParts.map((_, index) => pending?.input[index] || "0").join("");
+  // Ignore older drafts whose syllable count was produced by the previous parser.
+  const toneDraft = pending?.input.length === toneParts.length ? pending.input : "";
+  const toneSelection = toneParts.map((_, index) => toneDraft[index] || "0").join("");
   const feedbackInput = currentResult?.input ?? pinyinInput;
   const feedback = currentResult?.reason !== "revealed" && pinyinCorrect === false ? pinyinFeedback(feedbackInput, promptMatches.map(candidate => candidate.pinyin)) : null;
   const literal = literalMeaning(word);
