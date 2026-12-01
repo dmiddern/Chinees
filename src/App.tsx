@@ -947,7 +947,6 @@ function Learn({
   const promptMatches = matchingPromptWords(word, exercise.direction, words);
   const toneParts = toneOnly ? toneExerciseParts(word.pinyin) : [];
   const toneSelection = toneParts.map((_, index) => pending?.input[index] || "0").join("");
-  const toneAnswer = toneExerciseAnswer(toneParts, toneSelection);
   const feedbackInput = currentResult?.input ?? pinyinInput;
   const feedback = currentResult?.reason !== "revealed" && pinyinCorrect === false ? pinyinFeedback(feedbackInput, promptMatches.map(candidate => candidate.pinyin)) : null;
   const literal = literalMeaning(word);
@@ -1011,15 +1010,19 @@ function Learn({
                     <p style={{fontSize: "1.35rem", fontWeight: 650, margin: "8px 0"}}>{part.spelling}</p>
                     <div className="pinyin-tone-toolbar" role="group" aria-label={`Toon voor ${part.spelling}, lettergreep ${index + 1}`}>
                       <PinyinToneButtons selected={Number(toneSelection[index])} onChoose={tone => {
-                        if (typeof tone === "number") saveAnswerDraft(toneSelection.slice(0,index) + String(tone) + toneSelection.slice(index + 1));
+                        if (typeof tone !== "number") return;
+                        const selection = toneSelection.slice(0,index) + String(tone) + toneSelection.slice(index + 1);
+                        const answer = toneExerciseAnswer(toneParts, selection);
+                        if (!answer) {
+                          saveAnswerDraft(selection);
+                          return;
+                        }
+                        const match = promptMatches.find(candidate => checkPinyinAnswer(answer, candidate, exercise.direction, [candidate]));
+                        const updated = recordOutcome(!!match, "tone", {input: answer, answerWordId: match?.id});
+                        if (updated) onSessionChange({...updated, revealed: true});
                       }} />
                     </div>
                   </div>)}
-                  <button className="button primary-button" type="button" disabled={!toneAnswer} onClick={() => {
-                    const match = promptMatches.find(candidate => checkPinyinAnswer(toneAnswer, candidate, exercise.direction, [candidate]));
-                    const updated = recordOutcome(!!match, "tone", {input: toneAnswer, answerWordId: match?.id});
-                    if (updated) onSessionChange({...updated, revealed: true});
-                  }}>Controleer antwoord</button>
                 </> : <p>Geen herkenbare pinyin voor deze toonoefening. Ga naar de volgende kaart.</p>}
               </div>}
               {(needsPinyin || needsMeaning) && <form id="practice-answer-form" className="pinyin-answer-form" onSubmit={event => {
