@@ -12,3 +12,16 @@
   color: var(--primary);
   box-shadow: 0 4px 14px rgba(55,53,52,.08);
 }
+
+/* Keep the same tone icons and theme-aware colours in every exercise.
+   Selection is shown by the outline, not by replacing the tone colour. */
+.pinyin-tone-toolbar button {
+  background: var(--surface);
+  color: var(--primary);
+  border-color: var(--border);
+}
+.pinyin-tone-toolbar button[aria-pressed="true"] {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 2px var(--primary);
+  background: var(--background);
+}

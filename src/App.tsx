@@ -688,6 +688,26 @@ function PracticeDirectionButtons({
   );
 }
 
+const toneButtonPaths = ["M5 12H23", "M7 19L21 5", "M5 7L14 21L23 7", "M7 5L21 19"];
+function PinyinToneIcon({ tone }: { tone: number | "ü" }) {
+  if (tone === "ü") return <svg className="pinyin-tone-icon" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><circle cx="8" cy="14" r="3.5" /><circle cx="20" cy="14" r="3.5" /></svg>;
+  return <svg className="pinyin-tone-icon" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth={tone === 5 ? "2.5" : "3.5"} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{color: tone === 5 ? "var(--secondary)" : `var(--tone-${tone})`}}>
+    {tone === 5 ? <><circle cx="14" cy="14" r="8" /><path d="M5 23L23 5" /></> : <path d={toneButtonPaths[tone - 1]} />}
+  </svg>;
+}
+
+function PinyinToneButtons({ onChoose, selected, editing = false }: { onChoose: (tone: number | "ü") => void; selected?: number; editing?: boolean }) {
+  const choices: (number | "ü")[] = editing ? [1,2,3,4,"ü",5] : [1,2,3,4,5];
+  return <>{choices.map(tone => {
+    const label = tone === "ü" ? "Trema toepassen" : tone === 5 ? "Neutrale toon" : `Toon ${tone}`;
+    return <button key={tone} type="button" className={tone === 5 ? "pinyin-neutral-button" : undefined}
+      aria-label={label} title={label} aria-pressed={editing ? undefined : selected === tone}
+      onMouseDown={editing ? event => event.preventDefault() : undefined} onClick={() => onChoose(tone)}>
+      <PinyinToneIcon tone={tone} />
+    </button>;
+  })}</>;
+}
+
 function ToneHintSwitch({ enabled, onChange }: { enabled: boolean; onChange: (enabled: boolean) => void }) {
   return <label className="tone-hint-setting">
     <strong>Toonhint</strong>
@@ -990,15 +1010,9 @@ function Learn({
                   {toneParts.map((part, index) => <div key={index}>
                     <p style={{fontSize: "1.35rem", fontWeight: 650, margin: "8px 0"}}>{part.spelling}</p>
                     <div className="pinyin-tone-toolbar" role="group" aria-label={`Toon voor ${part.spelling}, lettergreep ${index + 1}`}>
-                      {["M5 12H23", "M7 19L21 5", "M5 7L14 21L23 7", "M7 5L21 19", "M12 14H16"].map((path, toneIndex) => {
-                        const selected = toneSelection[index] === String(toneIndex + 1);
-                        return <button key={toneIndex} type="button" aria-pressed={selected} aria-label={toneIndex === 4 ? "Neutrale toon" : `Toon ${toneIndex + 1}`}
-                          title={toneIndex === 4 ? "Neutrale toon" : `Toon ${toneIndex + 1}`} style={selected ? {background:"var(--primary)", color:"var(--surface)", borderColor:"var(--primary)"} : undefined}
-                          onClick={() => saveAnswerDraft(toneSelection.slice(0,index) + String(toneIndex + 1) + toneSelection.slice(index + 1))}>
-                          <svg className="pinyin-tone-icon" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>
-                          <small style={{color:"inherit"}}>{toneIndex === 4 ? "0" : toneIndex + 1}</small>
-                        </button>;
-                      })}
+                      <PinyinToneButtons selected={Number(toneSelection[index])} onChoose={tone => {
+                        if (typeof tone === "number") saveAnswerDraft(toneSelection.slice(0,index) + String(tone) + toneSelection.slice(index + 1));
+                      }} />
                     </div>
                   </div>)}
                   <button className="button primary-button" type="button" disabled={!toneAnswer} onClick={() => {
@@ -1038,9 +1052,7 @@ function Learn({
                 {combined && <label htmlFor="pinyin-answer">拼音</label>}
                 <input autoFocus={!combined} ref={pinyinInputRef} aria-label="Pinyinantwoord" id="pinyin-answer" value={pinyinInput} onChange={event => setPinyinInput(event.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} />
                 <div className="pinyin-tone-toolbar" role="group" aria-label="Toon toepassen">
-                  {["M5 12H23", "M7 19L21 5", "M5 7L14 21L23 7", "M7 5L21 19"].map((path, index) => <button key={index} type="button" aria-label={`Toon ${index + 1}`} title={`Toon ${index + 1}`} onMouseDown={event => event.preventDefault()} onClick={() => editPinyin(index + 1)}><svg className="pinyin-tone-icon" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg></button>)}
-                  <button type="button" aria-label="Trema toepassen" title="Trema toepassen" onMouseDown={event => event.preventDefault()} onClick={() => editPinyin("ü")}><svg className="pinyin-tone-icon" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><circle cx="8" cy="14" r="3.5" /><circle cx="20" cy="14" r="3.5" /></svg></button>
-                  <button type="button" className="pinyin-neutral-button" aria-label="Neutrale toon" title="Toon verwijderen" onMouseDown={event => event.preventDefault()} onClick={() => editPinyin(5)}><svg className="pinyin-tone-icon" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><circle cx="14" cy="14" r="8" /><path d="M5 23L23 5" /></svg></button>
+                  <PinyinToneButtons editing onChoose={editPinyin} />
                 </div>
                 </>}
                 {!combined && <button className="button primary-button" type="submit" disabled={!(needsMeaning ? meaningInput : pinyinInput).trim()}>Controleer antwoord</button>}
