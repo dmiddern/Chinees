@@ -1,6 +1,6 @@
 import { exerciseKey, writingIsAccepted, recordPracticeResult, sessionMistakes, saveLastMistakes, loadLastMistakes, type ResultReason, type PracticeResult } from "./lib/practiceResults";
 import { applyPinyinTone, applyPinyinUmlaut } from "./lib/pinyinInput";
-import { formLabels, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback } from "./lib/practiceDirections";
+import { formLabels, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer } from "./lib/practiceDirections";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { wordsData } from "./data/words";
@@ -680,7 +680,7 @@ function PracticeDirectionButtons({
         <legend>Antwoord in</legend>
         <div className="target-options">{directions.filter(direction => direction.startsWith(source + "-")).map(direction => (
           <button key={direction} className="button secondary-button" aria-label={directionLabels[direction]} onClick={() => onChoose(direction)}>
-            {directionLabels[direction].split(" → ")[1]}
+            {direction === "zh-tone" ? "Toon (met 拼音)" : directionLabels[direction].split(" → ")[1]}
           </button>
         ))}</div>
       </fieldset>
@@ -730,6 +730,7 @@ function Learn({
   const pending = session && session.pendingPinyin?.key === exerciseKey(session) ? session.pendingPinyin : undefined;
   const direction = session?.queue[session.index]?.direction;
   const combined = isCombined(direction);
+  const toneOnly = direction === "zh-tone";
   const needsMeaning = direction?.split("-").slice(1).includes("nl");
   const needsPinyin = direction?.endsWith("pinyin") || direction === "nl-pinyin-zh";
   const needsWriting = direction?.endsWith("zh");
@@ -761,7 +762,7 @@ function Learn({
     requestAnimationFrame(() => input.setSelectionRange(edit.cursor, edit.cursor));
   }
   const currentResult = session?.results?.[session.index];
-  const pinyinCorrect = currentResult?.pinyinCorrect ?? (currentResult?.reason === "pinyin" ? currentResult.correct : null);
+  const pinyinCorrect = currentResult?.pinyinCorrect ?? (currentResult?.reason === "pinyin" || currentResult?.reason === "tone" ? currentResult.correct : null);
   const [mistakesSaved, setMistakesSaved] = useState(false);
   useEffect(() => setMistakesSaved(false), [session?.id]);
   function recordOutcome(correct: boolean, reason: ResultReason, details: Pick<PracticeResult,"input" | "writingMistakes" | "meaning" | "meaningCorrect" | "answerWordId"> = {}) {
@@ -868,7 +869,7 @@ function Learn({
           <h2>Nog oefenen · {mistakes.wordIds.length} woorden</h2>
           <ul className="session-mistake-words">{mistakes.wordIds.map(id => {
             const word = words.find(word => word.id === id);
-            const labels = { meaning: "Betekenis opnieuw oefenen", combined: "Dubbel antwoord opnieuw oefenen", pinyin: "Pinyin fout", writing: "Tekenfouten", revealed: "Antwoord getoond", skipped: "Overgeslagen" };
+            const labels = { meaning: "Betekenis opnieuw oefenen", combined: "Dubbel antwoord opnieuw oefenen", pinyin: "Pinyin fout", tone: "Toon fout", writing: "Tekenfouten", revealed: "Antwoord getoond", skipped: "Overgeslagen" };
             const reasons = [...new Set(mistakes.results.filter(result => result.wordId === id).map(result => labels[result.reason]))];
             return <li key={id}><strong>{word?.hanzi}</strong><span>{word?.pinyin} · {word?.meaningNl}</span><small>{reasons.join(" · ")}</small></li>;
           })}</ul>
@@ -890,7 +891,7 @@ function Learn({
     onSessionChange({
       ...activeSession,
       index: activeSession.index - 1,
-      revealed: isCombined(activeSession.results?.[activeSession.index - 1]?.direction) || activeSession.results?.[activeSession.index - 1]?.reason === "meaning",
+      revealed: isCombined(activeSession.results?.[activeSession.index - 1]?.direction) || activeSession.results?.[activeSession.index - 1]?.reason === "meaning" || activeSession.results?.[activeSession.index - 1]?.direction === "zh-tone" && !!activeSession.results?.[activeSession.index - 1],
       promptMode: "character",
       ratings: {},
     });
@@ -924,6 +925,9 @@ function Learn({
 
   const hanziStyle = { "--characters": Math.max([...word.hanzi].length, 1) } as React.CSSProperties;
   const promptMatches = matchingPromptWords(word, exercise.direction, words);
+  const toneParts = toneOnly ? toneExerciseParts(word.pinyin) : [];
+  const toneSelection = toneParts.map((_, index) => pending?.input[index] || "0").join("");
+  const toneAnswer = toneExerciseAnswer(toneParts, toneSelection);
   const feedbackInput = currentResult?.input ?? pinyinInput;
   const feedback = currentResult?.reason !== "revealed" && pinyinCorrect === false ? pinyinFeedback(feedbackInput, promptMatches.map(candidate => candidate.pinyin)) : null;
   const literal = literalMeaning(word);
@@ -960,14 +964,14 @@ function Learn({
 
       <section data-exercise-key={exerciseKey(session)} data-writing-hanzi={!session.revealed && exercise.direction.endsWith("zh") && (!combined || !pending?.writingMistakes) ? word.hanzi : undefined} className={`flashcard ${combined ? "combined-card" : ""} ${session.revealed ? "revealed" : ""}`}>
         <div className="flashcard-meta">
-          <ToneHintSwitch enabled={settings.toneHints} onChange={onToneHintsChange} />
+          {(!toneOnly || session.revealed) && <ToneHintSwitch enabled={settings.toneHints} onChange={onToneHintsChange} />}
           <button className="card-bookmark-button" type="button" aria-label="Bewaren in lijst" title="Bewaren in lijst" aria-pressed={storedInLists} onClick={openBookmarkSheet}>
             <MonoIcon name={storedInLists ? "bookmark-filled" : "bookmark"} size={20} />
           </button>
           <span className="flashcard-hsk-tag">{levelLabel(word.level, word.custom)}</span>
         </div>
         <div className="flashcard-scroll">
-          {(session.revealed || exercise.direction.startsWith("zh-")) && (
+          {(session.revealed || (!toneOnly && exercise.direction.startsWith("zh-"))) && (
             <div className="prompt-mode-toggle" aria-label="Weergave van het Chinese woord">
               <button type="button" className={session.promptMode === "character" ? "active" : ""}
                 onClick={() => onSessionChange({ ...session, promptMode: "character" })}>Karakter</button>
@@ -979,8 +983,31 @@ function Learn({
             <>
               <p className="card-instruction">{directionLabels[exercise.direction]}</p>
               {exercise.direction.startsWith("zh-")
-                ? (session.promptMode === "character" ? <div key={exercise.direction + String(settings.toneHints)} className="prompt-hanzi" data-tone-colors={needsPinyin && !settings.toneHints ? "off" : undefined} style={hanziStyle}>{word.hanzi}</div> : <StrokeOrderPreview hanzi={word.hanzi} />)
+                ? (session.promptMode === "character" ? <div key={exercise.direction + String(settings.toneHints)} className="prompt-hanzi" data-tone-colors={toneOnly || (needsPinyin && !settings.toneHints) ? "off" : undefined} style={hanziStyle}>{word.hanzi}</div> : <StrokeOrderPreview hanzi={word.hanzi} />)
                 : <div className="prompt-meaning">{promptValue(word, exercise.direction)}</div>}
+              {toneOnly && <div className="pinyin-answer-form" data-tone-colors="off">
+                {toneParts.length ? <>
+                  {toneParts.map((part, index) => <div key={index}>
+                    <p style={{fontSize: "1.35rem", fontWeight: 650, margin: "8px 0"}}>{part.spelling}</p>
+                    <div className="pinyin-tone-toolbar" role="group" aria-label={`Toon voor ${part.spelling}, lettergreep ${index + 1}`}>
+                      {["M5 12H23", "M7 19L21 5", "M5 7L14 21L23 7", "M7 5L21 19", "M12 14H16"].map((path, toneIndex) => {
+                        const selected = toneSelection[index] === String(toneIndex + 1);
+                        return <button key={toneIndex} type="button" aria-pressed={selected} aria-label={toneIndex === 4 ? "Neutrale toon" : `Toon ${toneIndex + 1}`}
+                          title={toneIndex === 4 ? "Neutrale toon" : `Toon ${toneIndex + 1}`} style={selected ? {background:"var(--primary)", color:"var(--surface)", borderColor:"var(--primary)"} : undefined}
+                          onClick={() => saveAnswerDraft(toneSelection.slice(0,index) + String(toneIndex + 1) + toneSelection.slice(index + 1))}>
+                          <svg className="pinyin-tone-icon" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>
+                          <small style={{color:"inherit"}}>{toneIndex === 4 ? "0" : toneIndex + 1}</small>
+                        </button>;
+                      })}
+                    </div>
+                  </div>)}
+                  <button className="button primary-button" type="button" disabled={!toneAnswer} onClick={() => {
+                    const match = promptMatches.find(candidate => checkPinyinAnswer(toneAnswer, candidate, exercise.direction, [candidate]));
+                    const updated = recordOutcome(!!match, "tone", {input: toneAnswer, answerWordId: match?.id});
+                    if (updated) onSessionChange({...updated, revealed: true});
+                  }}>Controleer antwoord</button>
+                </> : <p>Geen herkenbare pinyin voor deze toonoefening. Ga naar de volgende kaart.</p>}
+              </div>}
               {(needsPinyin || needsMeaning) && <form id="practice-answer-form" className="pinyin-answer-form" onSubmit={event => {
                 event.preventDefault();
                 if ((needsPinyin && !pinyinInput.trim()) || (needsMeaning && !meaningInput.trim())) return;
@@ -1028,7 +1055,7 @@ function Learn({
                 <button className="button primary-button" type="submit" form="practice-answer-form"
                   disabled={Boolean((needsPinyin && !pinyinInput.trim()) || (needsMeaning && !meaningInput.trim()) || (needsWriting && !pending?.writingMistakes))}>Controleer beide antwoorden</button>
               </>}
-              <button className="button primary-button reveal-button" onClick={() => { const updated = recordOutcome(false, "revealed"); if (updated) onSessionChange({ ...updated, revealed: true }); }}>Toon het antwoord</button>
+              {(!toneOnly || toneParts.length > 0) && <button className="button primary-button reveal-button" onClick={() => { const updated = recordOutcome(false, "revealed"); if (updated) onSessionChange({ ...updated, revealed: true }); }}>Toon het antwoord</button>}
             </>
           ) : (
             <div className="answer-block">

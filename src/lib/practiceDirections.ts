@@ -1,12 +1,13 @@
 import type { Direction, Skill, Word } from "../types";
 export const formLabels = { nl: "NL", zh: "汉字", pinyin: "拼音" } as const;
-export const directions: Direction[] = ["zh-nl", "nl-zh", "zh-pinyin", "pinyin-zh", "nl-pinyin", "pinyin-nl", "nl-pinyin-zh", "zh-nl-pinyin", "pinyin-nl-zh"];
+export const directions: Direction[] = ["zh-nl", "nl-zh", "zh-pinyin", "pinyin-zh", "nl-pinyin", "pinyin-nl", "nl-pinyin-zh", "zh-nl-pinyin", "pinyin-nl-zh", "zh-tone"];
 export const directionLabels: Record<Direction, string> = {
   "zh-nl": "汉字 → NL", "nl-zh": "NL → 汉字",
   "zh-pinyin": "汉字 → 拼音", "pinyin-zh": "拼音 → 汉字",
   "nl-pinyin": "NL → 拼音", "pinyin-nl": "拼音 → NL",
   "nl-pinyin-zh": "NL → 拼音 + 汉字", "zh-nl-pinyin": "汉字 → NL + 拼音",
   "pinyin-nl-zh": "拼音 → NL + 汉字",
+  "zh-tone": "汉字 + 拼音 → Toon",
 };
 
 export function isCombined(direction?: Direction) {
@@ -19,7 +20,7 @@ export function checkMeaning(input: string, word: Word): boolean {
   return !!answer && [word.meaningNl, ...word.meaningNl.split(/[;,]/)].some(value => normalize(value) === answer);
 }
 export const isDirection = (value: unknown): value is Direction => directions.includes(value as Direction);
-export function directionSkill(direction: Direction): Skill { return direction.endsWith("pinyin") ? "pronunciation" : direction.endsWith("zh") ? "writing" : "meaning"; }
+export function directionSkill(direction: Direction): Skill { return direction === "zh-tone" || direction.endsWith("pinyin") ? "pronunciation" : direction.endsWith("zh") ? "writing" : "meaning"; }
 export function promptValue(word: Word, direction: Direction): string { return direction.startsWith("zh-") ? word.hanzi : direction.startsWith("pinyin-") ? word.pinyin : word.meaningNl; }
 export function normalizePinyin(value: string): string {
  const marks: Record<string,string> = { "̄": "1", "́": "2", "̌": "3", "̀": "4" };
@@ -55,9 +56,27 @@ export function normalizePinyin(value: string): string {
 }
 
 export function matchingPromptWords(word: Word, direction: Direction, stored: Word[]): Word[] {
+ if (direction === "zh-tone") {
+   const spelling = toneExerciseParts(word.pinyin).map(part => part.spelling).join(" ");
+   return stored.filter(w => w.hanzi === word.hanzi && pinyinVariants(w.pinyin).some(variant => toneExerciseParts(variant).map(part => part.spelling).join(" ") === spelling));
+ }
  const key = (w: Word) => direction.startsWith("pinyin-") ? normalizePinyin(w.pinyin) : promptValue(w,direction).trim().toLocaleLowerCase("nl");
  return stored.filter(w => key(w) === key(word));
 }
+export function toneExerciseParts(text: string): { spelling: string; tone: string }[] {
+  // Use the same normalization as the ordinary pinyin exercise, preserving ü and syllable boundaries.
+  for (const variant of text.split("/")) {
+    const normalized = normalizePinyin(variant.trim());
+    if (normalized) return [...normalized.matchAll(/([a-zü]+)([1-5])/g)].map(match => ({ spelling: match[1], tone: match[2] }));
+  }
+  return [];
+}
+
+export function toneExerciseAnswer(parts: ReturnType<typeof toneExerciseParts>, selected: string): string {
+  if (!parts.length || selected.length !== parts.length || !/^[1-5]+$/.test(selected)) return "";
+  return parts.map((part,index) => part.spelling + selected[index]).join(" ");
+}
+
 function pinyinVariants(text: string): string[] {
   return text.split("/").map(variant => variant.trim()).filter(Boolean);
 }
