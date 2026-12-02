@@ -983,7 +983,7 @@ function Learn({
         </button>
       </header>
 
-      <section data-exercise-key={exerciseKey(session)} data-writing-hanzi={!session.revealed && exercise.direction.endsWith("zh") && (!combined || !pending?.writingMistakes) ? word.hanzi : undefined} className={`flashcard ${combined ? "combined-card" : ""} ${session.revealed ? "revealed" : ""}`}>
+      <section data-exercise-key={exerciseKey(session)} data-writing-hanzi={!session.revealed && exercise.direction.endsWith("zh") ? word.hanzi : undefined} data-writing-completed={!session.revealed && combined && pending?.writingMistakes ? JSON.stringify(pending.writingMistakes) : undefined} className={`flashcard ${combined ? "combined-card" : ""} ${session.revealed ? "revealed" : ""}`}>
         <div className="flashcard-meta">
           {(!toneOnly || session.revealed) && <ToneHintSwitch enabled={settings.toneHints} onChange={onToneHintsChange} />}
           <button className="card-bookmark-button" type="button" aria-label="Bewaren in lijst" title="Bewaren in lijst" aria-pressed={storedInLists} onClick={openBookmarkSheet}>
@@ -1065,9 +1065,7 @@ function Learn({
               {combined && <>
                 {needsWriting && <div className="combined-writing" onPointerDown={() => pinyinInputRef.current?.blur()}>
                   <strong>汉字</strong>
-                  {pending?.writingMistakes
-                    ? <p role="status">✓ {word.hanzi}</p>
-                    : <div className="combined-writing-target" />}
+                  <div className="combined-writing-target" />
                 </div>}
                 <button className="button primary-button" type="submit" form="practice-answer-form"
                   disabled={Boolean((needsPinyin && !pinyinInput.trim()) || (needsMeaning && !meaningInput.trim()) || (needsWriting && !pending?.writingMistakes))}>Controleer beide antwoorden</button>
