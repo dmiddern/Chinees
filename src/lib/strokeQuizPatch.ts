@@ -31,6 +31,7 @@ function installQuiz(
   character: string,
   status: HTMLElement,
   onComplete: (mistakes: number) => void,
+  completedMistakes?: number,
 ) {
   const start = () => {
     if (!target.isConnected || target.dataset.ready === "true") return;
@@ -48,7 +49,7 @@ function installQuiz(
       width: size,
       height: size,
       padding: 12,
-      showCharacter: false,
+      showCharacter: completedMistakes !== undefined,
       showOutline: false,
       strokeColor: "#373534",
       radicalColor: "#a66a57",
@@ -62,6 +63,12 @@ function installQuiz(
         return response.json();
       },
     });
+
+    if (completedMistakes !== undefined) {
+      status.className = "stroke-quiz-status is-complete";
+      status.textContent = completedMistakes === 0 ? "Perfect, foutloos" : `Klaar, ${completedMistakes} fout${completedMistakes === 1 ? "" : "en"}`;
+      return;
+    }
 
     writer.quiz({
       showHintAfterMisses: 3,
@@ -107,6 +114,9 @@ function enhancePractice() {
   }
 
   const wordKey = card.dataset.exerciseKey || hanzi;
+  const completedMistakes: number[] | undefined = card.dataset.writingCompleted !== undefined
+    ? JSON.parse(card.dataset.writingCompleted)
+    : undefined;
   if (existing?.dataset.wordId === wordKey && card.contains(existing)) {
     return;
   }
@@ -151,7 +161,7 @@ function enhancePractice() {
       window.dispatchEvent(new CustomEvent("chinees:writing-result", {
         detail: { key: exerciseKey, mistakes: characters.map((_, index) => results.get(index)!) },
       }));
-    });
+    }, completedMistakes?.[index]);
   });
 
   wrapper.append(row);
@@ -180,7 +190,7 @@ export function installStrokeQuizPatch() {
       });
   };
 
-  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-exercise-key", "data-writing-hanzi"] });
+  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-exercise-key", "data-writing-hanzi", "data-writing-completed"] });
   window.addEventListener("storage", schedule);
   schedule();
 }
