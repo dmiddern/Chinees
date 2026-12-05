@@ -104,7 +104,8 @@ export function createDailySet(
   const unseenIds = new Set(unseen.map((word) => word.id));
   const other = shuffled(eligibleWords.filter((word) => !dueIds.has(word.id) && !unseenIds.has(word.id)));
   const reviewCount = Math.min(due.length, Math.max(1, Math.floor(dailyGoal * 0.3)));
-  const selected = [...due.slice(0, reviewCount), ...unseen, ...other]
+  // The review quota is a preference, not a hard limit: fill remaining slots with due words.
+  const selected = [...due.slice(0, reviewCount), ...unseen, ...other, ...due.slice(reviewCount)]
     .filter((word, index, list) => list.findIndex((item) => item.id === word.id) === index)
     .slice(0, Math.min(dailyGoal, eligibleWords.length));
 

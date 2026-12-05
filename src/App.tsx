@@ -218,7 +218,16 @@ function App() {
   }
 
   function generateDailySet() {
-    setDailySets((current) => createDailySet(current, levelWords, settings.levels, settings.dailyGoal, progress));
+    const next = createDailySet(dailySets, levelWords, settings.levels, settings.dailyGoal, progress);
+    const created = Object.entries(next).find(([key]) => !(key in dailySets))?.[1];
+    if (!created) {
+      window.alert("Er zijn geen ongebruikte woorden meer binnen de geselecteerde HSK-niveaus. Kies een extra niveau of verwijder een eerdere daglijst.");
+      return;
+    }
+    setDailySets(next);
+    if (created.wordIds.length < settings.dailyGoal) {
+      window.alert(`Er zijn nog maar ${created.wordIds.length} ongebruikte woorden binnen de geselecteerde HSK-niveaus. Daarom bevat deze daglijst minder dan ${settings.dailyGoal} woorden.`);
+    }
   }
 
   function startToday(direction: Direction) {
