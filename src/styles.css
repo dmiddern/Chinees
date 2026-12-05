@@ -587,7 +587,7 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 .chatgpt-word-share { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: 0 0 44px; border: 1px solid var(--border); border-radius: 50%; color: var(--primary); background: var(--background); text-decoration: none; }
 .daily-set-row > .chatgpt-word-share { background: transparent; border-color: transparent; }
 .chatgpt-word-share:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.word-sheet .word-detail-actions {
+:is(.word-sheet, .answer-block) .word-detail-actions {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 5px;
@@ -597,7 +597,7 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
   border-radius: 16px;
   background: var(--surface);
 }
-.word-sheet .word-detail-actions > :is(button, a) {
+:is(.word-sheet, .answer-block) .word-detail-actions > :is(button, a) {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -622,12 +622,12 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
   box-shadow: none;
   cursor: pointer;
 }
-.word-sheet .word-detail-actions > :is(button, a) > svg { flex: 0 0 auto; }
-.word-sheet .word-detail-actions > :is(button, a) > span { white-space: nowrap; font-size: inherit; }
-.word-sheet .word-detail-actions > :is(button, a):is(:hover, :focus-visible) { background: var(--background); }
+:is(.word-sheet, .answer-block) .word-detail-actions > :is(button, a) > svg { flex: 0 0 auto; }
+:is(.word-sheet, .answer-block) .word-detail-actions > :is(button, a) > span { white-space: nowrap; font-size: inherit; }
+:is(.word-sheet, .answer-block) .word-detail-actions > :is(button, a):is(:hover, :focus-visible) { background: var(--background); }
 @media (max-width: 350px) {
-  .word-sheet .word-detail-actions { gap: 2px; padding: 3px; }
-  .word-sheet .word-detail-actions > :is(button, a) { font-size: 9px; }
+  :is(.word-sheet, .answer-block) .word-detail-actions { gap: 2px; padding: 3px; }
+  :is(.word-sheet, .answer-block) .word-detail-actions > :is(button, a) { font-size: 9px; }
 }
 .daily-set-row > button {
   width: 100%;
@@ -1517,3 +1517,7 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 .daily-history-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .daily-history-actions .daily-select-all { min-height: 44px; }
 .daily-delete-selected { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 8px 10px; border: 1px solid #a54438; border-radius: 12px; background: #a54438; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }
+
+/* Shared word actions in a revealed exercise: preserve the same toolbar layout. */
+.learn-page .answer-block .word-detail-actions { width: 100%; max-width: 430px; box-sizing: border-box; margin: 8px 0 2px; }
+.learn-page .answer-writing-sheet .writing-practice { padding: 8px 0; border: 0; box-shadow: none; background: transparent; }

@@ -879,6 +879,7 @@ function Learn({
   }, [session, onRate, onSessionChange]);
   useEffect(() => { if (!session?.revealed) { setSinglePinyin(""); } }, [session?.index, session?.direction, session?.date, session?.revealed]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [answerWritingOpen, setAnswerWritingOpen] = useState(false);
   const [bookmarkOpen, setBookmarkOpen] = useState(false);
   const [bookmarkSelectedIds, setBookmarkSelectedIds] = useState<string[]>([]);
   const [pendingBookmarkLists, setPendingBookmarkLists] = useState<CustomWordList[]>([]);
@@ -1165,11 +1166,10 @@ function Learn({
                 : <div className="answer-hanzi" style={hanziStyle}>{word.hanzi}</div>}
               <div className="answer-pronunciation">
                 <span className="answer-pinyin">{word.pinyin}</span>
-                <button className="answer-audio-button" type="button" aria-label="Uitspraak afspelen" title="Uitspraak afspelen" onClick={() => speakMandarin(word.hanzi, settings.speechRate)}><MonoIcon name="speaker" size={20} /></button>
-                <ChatGPTWordLink word={word} />
               </div>
               <div className="answer-meaning">{word.meaningNl}</div>
               {showLiteral && <p className="answer-literal">Letterlijk: {literal}</p>}
+              <WordActions word={word} speechRate={settings.speechRate} onWrite={() => setAnswerWritingOpen(true)} />
               <WordExampleCard word={word} speechRate={settings.speechRate} compact />
             </div>
           )}
@@ -1181,6 +1181,19 @@ function Learn({
         <span className="session-bottom-counter">{session.index + 1} / {session.queue.length}</span>
         <button className="session-nav-button session-nav-next" type="button" onClick={() => navigateWithInputFocus(next)} aria-label="Volgende kaart" title="Volgende kaart">›</button>
       </nav>
+
+      {answerWritingOpen && session.revealed && (
+        <div className="session-sheet-backdrop" onClick={() => setAnswerWritingOpen(false)}>
+          <section className="session-sheet answer-writing-sheet" role="dialog" aria-modal="true" aria-labelledby="answer-writing-title" onClick={event => event.stopPropagation()}>
+            <div className="session-sheet-handle" aria-hidden="true" />
+            <div className="session-sheet-heading">
+              <h2 id="answer-writing-title">Schrijfwijze · {word.hanzi}</h2>
+              <button type="button" className="session-icon-button" aria-label="Sluiten" onClick={() => setAnswerWritingOpen(false)}>✕</button>
+            </div>
+            <HanziPractice key={word.id} hanzi={word.hanzi} precision={settings.drawingPrecision} />
+          </section>
+        </div>
+      )}
 
       {bookmarkOpen && (
         <div className="session-sheet-backdrop" onClick={cancelBookmarkChanges}>
@@ -2287,19 +2300,7 @@ function WordSheet({
         <div className="sheet-meaning">{word.meaningNl}</div>
         <div className="literal-meaning sheet-literal"><span>Letterlijk</span>{literalMeaning(word)}</div>
         <p className="word-type">{word.wordType}</p>
-        <div className="word-detail-actions" role="group" aria-label="Woordacties">
-          <button type="button" onClick={() => speakMandarin(word.hanzi, speechRate)} aria-label="Luister naar de uitspraak">
-            <MonoIcon name="speaker" size={22} /><span>Luister</span>
-          </button>
-          <button type="button" onClick={onWrite} aria-label="Oefen de schrijfwijze">
-            <MonoIcon name="pencil" size={22} /><span>Schrijf</span>
-          </button>
-          <a className="sheet-wiktionary" href={`https://en.wiktionary.org/wiki/Special:Search?search=${encodeURIComponent(word.hanzi)}`} target="_blank" rel="noopener noreferrer" aria-label="Open Wiktionary">
-            <MonoIcon name="external" size={22} /><span>Wiki</span>
-          </a>
-          <ChatGPTWordLink word={word} labelled />
-          <CopyWordPrompt key={word.id} word={word} />
-        </div>
+        <WordActions word={word} speechRate={speechRate} onWrite={onWrite} />
         <WordExampleCard word={word} speechRate={speechRate} />
         {lists.length > 0 && (
           <details className="word-sheet-lists">
@@ -2332,6 +2333,24 @@ function WordSheet({
 function SkillSummary({ label, status }: { label: string; status: string }) {
   const names: Record<string, string> = { new: "Nieuw", learning: "Bezig", known: "Gekend" };
   return <div><span>{label}</span><strong className={status}>{names[status]}</strong></div>;
+}
+
+function WordActions({ word, speechRate, onWrite }: { word: Word; speechRate: number; onWrite: () => void }) {
+  return (
+    <div className="word-detail-actions" role="group" aria-label="Woordacties">
+    <button type="button" onClick={() => speakMandarin(word.hanzi, speechRate)} aria-label="Luister naar de uitspraak">
+      <MonoIcon name="speaker" size={22} /><span>Luister</span>
+    </button>
+    <button type="button" onClick={onWrite} aria-label="Oefen de schrijfwijze">
+      <MonoIcon name="pencil" size={22} /><span>Schrijf</span>
+    </button>
+    <a className="sheet-wiktionary" href={`https://en.wiktionary.org/wiki/Special:Search?search=${encodeURIComponent(word.hanzi)}`} target="_blank" rel="noopener noreferrer" aria-label="Open Wiktionary">
+      <MonoIcon name="external" size={22} /><span>Wiki</span>
+    </a>
+    <ChatGPTWordLink word={word} labelled />
+    <CopyWordPrompt key={word.id} word={word} />
+  </div>
+  );
 }
 
 function ChatGPTWordLink({ word, labelled = false }: { word: Word; labelled?: boolean }) {
