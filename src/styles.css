@@ -1467,3 +1467,8 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 
 /* Inline dictionary links must not inherit mobile button touch-target height. */
 .article-reader button.examples-character { appearance: none; -webkit-appearance: none; display: inline; min-height: 0; min-width: 0; height: auto; width: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font: inherit; line-height: inherit; vertical-align: baseline; text-decoration: underline dotted !important; text-decoration-thickness: 1px !important; text-underline-offset: 2px; }
+
+/* Bulk deletion of the selected daily lists on Leren. */
+.daily-history-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.daily-history-actions .daily-select-all { min-height: 44px; }
+.daily-delete-selected { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 8px 10px; border: 1px solid #a54438; border-radius: 12px; background: #a54438; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }

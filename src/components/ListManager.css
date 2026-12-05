@@ -47,16 +47,3 @@
 @media (max-width: 380px) { .list-overview { padding: 16px; } .list-practice-button { padding-inline: 11px; } }
 
 .lists-page .list-word-rows strong span { font-size: inherit; }
-
-/* Bulk list selection */
-.lists-selection-toolbar { position: sticky; top: 0; z-index: 1; background: var(--background); padding: 8px 0 14px; margin-bottom: 12px; }
-.lists-selection-toggle, .lists-bulk-delete { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; }
-.lists-selection-toggle { background: var(--surface); color: var(--primary); border: 1px solid var(--border); }
-.lists-selection-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.lists-selection-actions .list-text-button { min-height: 44px; font-size: 13px; }
-.lists-bulk-delete { background: #a52c36; color: white; border: 0; }
-.lists-bulk-delete:disabled { opacity: .45; cursor: default; }
-.lists-bulk-delete svg { width: 18px; height: 18px; }
-.lists-menu-item.selectable { justify-content: flex-start; }
-.lists-menu-item.selectable > span:nth-child(2) { flex: 1; min-width: 0; }
-.lists-selection-check { display: grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; border: 1.5px solid currentColor; border-radius: 6px; font-weight: 700; }

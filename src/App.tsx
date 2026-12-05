@@ -282,6 +282,11 @@ function App() {
             onStart={startToday}
             onGenerate={generateDailySet}
             onPracticeDays={startDailySetReview}
+            onDeleteDays={(sets) => {
+              const selected = new Set(sets);
+              setDailySets(current => Object.fromEntries(Object.entries(current).filter(([, set]) => !selected.has(set))));
+              setSelectedDay(current => current && selected.has(current) ? null : current);
+            }}
             onWrite={() => setTab("write")}
             onToggleLevel={toggleLevel}
             onOpenDay={setSelectedDay}
@@ -354,7 +359,7 @@ function App() {
               setCustomLists(current => [...current, created]);
               return created.id;
             }}
-            onDelete={(listIds) => { const ids = new Set(listIds); setCustomLists(current => current.filter(list => !ids.has(list.id))); }}
+            onDelete={(listId) => setCustomLists((current) => current.filter((list) => list.id !== listId))}
             onToggleWord={(listId, wordId) => setCustomLists((current) => toggleWordInList(current, listId, wordId))}
             onReplaceWords={(listId, wordIds) => setCustomLists((current) => current.map((list) => list.id === listId ? { ...list, wordIds: [...new Set(wordIds)], updatedAt: Date.now() } : list))}
             onPractice={(list) => openListSession(`custom:${list.id}`, list.wordIds, list.name, list.direction)}
@@ -457,6 +462,7 @@ function Home({
   onStart,
   onGenerate,
   onPracticeDays,
+  onDeleteDays,
   onWrite,
   onToggleLevel,
   onOpenDay,
@@ -473,6 +479,7 @@ function Home({
   onStart: (direction: Direction) => void;
   onGenerate: () => void;
   onPracticeDays: (sets: DailySet[], direction: Direction) => void;
+  onDeleteDays: (sets: DailySet[]) => void;
   onWrite: () => void;
   onToggleLevel: (level: HskLevel) => void;
   onOpenDay: (set: DailySet) => void;
@@ -503,7 +510,15 @@ function Home({
   const setKey = (set: DailySet) => `${set.date}:${set.createdAt}`;
   const selectedSets = history.filter((set) => selectedSetKeys.includes(setKey(set)));
   const selectedWordCount = new Set(selectedSets.flatMap((set) => set.wordIds)).size;
-  const allSelected = history.length > 0 && selectedSetKeys.length === history.length;
+  const allSelected = history.length > 0 && selectedSets.length === history.length;
+
+  function deleteSelectedSets() {
+    const count = selectedSets.length;
+    if (!count) return;
+    if (!window.confirm(`${count === 1 ? "De geselecteerde daglijst" : `${count} geselecteerde daglijsten`} verwijderen?\nJe leervoortgang blijft behouden.`)) return;
+    onDeleteDays(selectedSets);
+    setSelectedSetKeys([]);
+  }
 
   function toggleSet(set: DailySet) {
     const key = setKey(set);
@@ -588,12 +603,19 @@ function Home({
         <div className="section-heading">
           <div><p className="eyebrow">Daglijsten</p><h2>Terugkijken</h2></div>
           {history.length > 0 && (
-            <button
-              className="daily-select-all"
-              onClick={() => setSelectedSetKeys(allSelected ? [] : history.map(setKey))}
-            >
-              {allSelected ? "Wis selectie" : "Selecteer alles"}
-            </button>
+            <div className="daily-history-actions">
+              <button
+                type="button"
+                className="daily-select-all"
+                onClick={() => setSelectedSetKeys(allSelected ? [] : history.map(setKey))}
+              >
+                {allSelected ? "Wis selectie" : "Selecteer alles"}
+              </button>
+              {selectedSets.length > 0 && <button type="button" className="daily-delete-selected" onClick={deleteSelectedSets} aria-label={`Verwijder ${selectedSets.length} geselecteerde daglijsten`} title="Verwijder selectie">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" /></svg>
+                <span>{selectedSets.length}</span>
+              </button>}
+            </div>
           )}
         </div>
         <div className="daily-history-list">
