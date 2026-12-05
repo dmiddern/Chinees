@@ -89,13 +89,15 @@ export default function ListManager({
   lists: CustomWordList[];
   words: Word[];
   onCreate: (name: string) => string | undefined;
-  onDelete: (id: string) => void;
+  onDelete: (ids: string[]) => void;
   onToggleWord: (listId: string, wordId: number) => void;
   onReplaceWords: (listId: string, wordIds: number[]) => void;
   onPractice: (list: CustomWordList) => void;
 }) {
   const [selectedId, setSelectedId] = useState("hsk:1");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [filter, setFilter] = useState("");
   const [visibleCount, setVisibleCount] = useState(100);
@@ -108,6 +110,8 @@ export default function ListManager({
   const [importMessage, setImportMessage] = useState("");
   const collections = useMemo(() => listCollections(words, lists), [words, lists]);
   const selected = collections.find(list => list.id === selectedId) || collections[0];
+  const deletableLists = collections.filter(list => list.category !== "hsk");
+  const checkedLists = deletableLists.filter(list => checkedIds.includes(list.id));
   const editable = selected.category !== "hsk";
   const isOwn = selected.category === "own";
   const wordById = useMemo(() => new Map(words.map(word => [word.id, word])), [words]);
@@ -121,7 +125,26 @@ export default function ListManager({
     return () => { document.body.style.overflow = previous; };
   }, [menuOpen]);
 
-  function closeMenu() { menuRef.current?.close(); setMenuOpen(false); }
+  function resetSelection() { setSelecting(false); setCheckedIds([]); }
+  function closeMenu() { menuRef.current?.close(); setMenuOpen(false); resetSelection(); }
+  function toggleChecked(id: string) {
+    setCheckedIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
+  }
+  function deleteLists(ids: string[]) {
+    if (!ids.length) return;
+    if (ids.includes(selected.id)) {
+      setSelectedId("hsk:1"); setFilter(""); setQuery(""); setVisibleCount(100);
+      setImportOpen(false); setPaste(""); setImportMessage(""); setCreateOpen(false);
+    }
+    onDelete(ids);
+    resetSelection();
+  }
+  function deleteChecked() {
+    if (!checkedLists.length) return;
+    const count = checkedLists.length;
+    const question = count === 1 ? `“${checkedLists[0].name}” verwijderen?` : `${count} geselecteerde lijsten verwijderen?`;
+    if (window.confirm(`${question}\nDe woorden zelf blijven behouden.`)) deleteLists(checkedLists.map(list => list.id));
+  }
   function selectList(id: string) {
     setSelectedId(id); setFilter(""); setQuery(""); setVisibleCount(100);
     setImportOpen(false); setPaste(""); setImportMessage(""); setCreateOpen(false); closeMenu();
@@ -179,20 +202,31 @@ export default function ListManager({
         <button className="icon-action" aria-label="Nieuwe eigen lijst" title="Nieuwe eigen lijst" onClick={newList}>＋</button>
       </div>
 
-      <dialog ref={menuRef} id="lists-menu" className="lists-drawer" aria-labelledby="lists-menu-title" onClose={() => setMenuOpen(false)} onClick={event => { if (event.target === event.currentTarget) closeMenu(); }}>
+      <dialog ref={menuRef} id="lists-menu" className="lists-drawer" aria-labelledby="lists-menu-title" onClose={() => { setMenuOpen(false); resetSelection(); }} onClick={event => { if (event.target === event.currentTarget) closeMenu(); }}>
         <div className="lists-drawer-panel">
-          <div className="lists-drawer-heading"><div><p className="eyebrow">Collecties</p><h2 id="lists-menu-title">Kies je lijst</h2></div><button className="icon-action" aria-label="Lijstenmenu sluiten" onClick={closeMenu}>×</button></div>
+          <div className="lists-drawer-heading"><div><p className="eyebrow">Collecties</p><h2 id="lists-menu-title">{selecting ? "Selecteer lijsten" : "Kies je lijst"}</h2></div><button className="icon-action" aria-label="Lijstenmenu sluiten" onClick={closeMenu}>×</button></div>
+          {(deletableLists.length > 0 || selecting) && <div className="lists-selection-toolbar">
+            {!selecting ? <button type="button" className="button lists-selection-toggle" onClick={() => setSelecting(true)}>Selecteer meerdere</button> : <>
+              <div className="lists-selection-actions">
+                <button type="button" className="list-text-button" onClick={() => setCheckedIds(checkedLists.length === deletableLists.length ? [] : deletableLists.map(list => list.id))}>{checkedLists.length > 0 && checkedLists.length === deletableLists.length ? "Deselecteer alles" : "Selecteer alles"}</button>
+                <button type="button" className="list-text-button" onClick={resetSelection}>Annuleren</button>
+              </div>
+              <button type="button" className="button lists-bulk-delete" disabled={!checkedLists.length} onClick={deleteChecked}><ActionGlyph type="trash" /> Verwijder ({checkedLists.length})</button>
+            </>}
+          </div>}
           <nav aria-label="Woordenlijsten">
             {categories.map(category => {
+              if (selecting && category.id === "hsk") return null;
               const items = collections.filter(list => list.category === category.id);
               return <section className="lists-menu-group" key={category.id} aria-labelledby={`list-group-${category.id}`}>
                 <h3 id={`list-group-${category.id}`}>{category.label}</h3>
-                {items.map(list => <button key={list.id} className={`lists-menu-item${selected.id === list.id ? " active" : ""}`} aria-current={selected.id === list.id ? "true" : undefined} onClick={() => selectList(list.id)}>
+                {items.map(list => <button type="button" key={list.id} className={`lists-menu-item${selecting ? " selectable" : ""}${(selecting ? checkedIds.includes(list.id) : selected.id === list.id) ? " active" : ""}`} aria-current={!selecting && selected.id === list.id ? "true" : undefined} aria-pressed={selecting ? checkedIds.includes(list.id) : undefined} onClick={() => selecting ? toggleChecked(list.id) : selectList(list.id)}>
+                  {selecting && <span className="lists-selection-check" aria-hidden="true">{checkedIds.includes(list.id) ? "✓" : ""}</span>}
                   <span><strong>{list.name}</strong>{list.direction && <small>{directionLabels[list.direction]}</small>}</span>
                   <span className="lists-menu-count">{list.wordIds.length.toLocaleString("nl-BE")}<span className="sr-only"> {list.wordIds.length === 1 ? "woord" : "woorden"}</span></span>
                 </button>)}
                 {!items.length && <p className="lists-menu-empty">{category.empty}</p>}
-                {category.id === "own" && <button className="lists-menu-create" onClick={newList}><span aria-hidden="true">＋</span> Nieuwe eigen lijst</button>}
+                {!selecting && category.id === "own" && <button className="lists-menu-create" onClick={newList}><span aria-hidden="true">＋</span> Nieuwe eigen lijst</button>}
               </section>;
             })}
           </nav>
@@ -215,7 +249,7 @@ export default function ListManager({
         <div className="list-overview-actions">
           <button className="button primary-button list-practice-button" onClick={() => onPractice(selected)} disabled={!selectedWords.length}><ActionGlyph type="play" /> Oefen deze lijst</button>
           <button className="icon-action" onClick={exportList} disabled={!selectedWords.length} aria-label="Lijst exporteren" title="Exporteren"><ActionGlyph type="export" /></button>
-          {editable && <button className="icon-action danger" onClick={() => { if (window.confirm(`“${selected.name}” verwijderen?`)) onDelete(selected.id); }} aria-label="Lijst verwijderen" title="Verwijderen"><ActionGlyph type="trash" /></button>}
+          {editable && <button className="icon-action danger" onClick={() => { if (window.confirm(`“${selected.name}” verwijderen?`)) deleteLists([selected.id]); }} aria-label="Lijst verwijderen" title="Verwijderen"><ActionGlyph type="trash" /></button>}
         </div>
       </section>
 

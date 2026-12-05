@@ -354,7 +354,7 @@ function App() {
               setCustomLists(current => [...current, created]);
               return created.id;
             }}
-            onDelete={(listId) => setCustomLists((current) => current.filter((list) => list.id !== listId))}
+            onDelete={(listIds) => { const ids = new Set(listIds); setCustomLists(current => current.filter(list => !ids.has(list.id))); }}
             onToggleWord={(listId, wordId) => setCustomLists((current) => toggleWordInList(current, listId, wordId))}
             onReplaceWords={(listId, wordIds) => setCustomLists((current) => current.map((list) => list.id === listId ? { ...list, wordIds: [...new Set(wordIds)], updatedAt: Date.now() } : list))}
             onPractice={(list) => openListSession(`custom:${list.id}`, list.wordIds, list.name, list.direction)}
