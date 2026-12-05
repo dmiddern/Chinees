@@ -1521,3 +1521,21 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 /* Shared word actions in a revealed exercise: preserve the same toolbar layout. */
 .learn-page .answer-block .word-detail-actions { width: 100%; max-width: 430px; box-sizing: border-box; margin: 8px 0 2px; }
 .learn-page .answer-writing-sheet .writing-practice { padding: 8px 0; border: 0; box-shadow: none; background: transparent; }
+
+/* Editable ChatGPT word prompt. */
+.prompt-settings-content > p { font-size: 13px; line-height: 1.5; color: var(--secondary); margin: 0 0 12px; }
+.prompt-variable-list { display: grid; gap: 7px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.prompt-variable-list > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; font-size: 12px; }
+.prompt-variable-list code { font-size: 12px; color: var(--primary); }
+.prompt-variable-list span { color: var(--secondary); }
+.settings-card .prompt-editor-label { display: block; padding: 14px 0 7px; font-size: 13px; }
+.chatgpt-prompt-editor { display: block; width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--background); color: var(--primary); font: inherit; font-size: 16px; line-height: 1.5; resize: vertical; min-height: 220px; }
+.prompt-settings-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.prompt-settings-content .prompt-setting-warning { color: var(--error); margin: 8px 0; }
+.prompt-settings-content .prompt-setting-message { color: var(--success); margin: 8px 0; }
+.prompt-preview { border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin: 12px 0; font-size: 13px; }
+.prompt-preview summary { cursor: pointer; font-weight: 700; }
+.prompt-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.5; margin: 12px 0 0; }
+.prompt-test-link { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; color: var(--primary); }
+.prompt-test-link[aria-disabled="true"] { opacity: .5; cursor: default; }
+.prompt-settings-content .prompt-storage-note { margin: 10px 0 0; font-size: 11px; }

@@ -2,7 +2,7 @@ import { exerciseKey, writingIsAccepted, recordPracticeResult, sessionMistakes, 
 import { applyPinyinTone, applyPinyinUmlaut } from "./lib/pinyinInput";
 import { formLabels, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones, pinyinToneSegments, dailyHanziTones } from "./lib/practiceDirections";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { wordExplanationPrompt, wordExplanationUrl } from "./lib/chatgptWord";
+import { DEFAULT_WORD_PROMPT, loadWordPromptTemplate, saveWordPromptTemplate, wordExplanationPrompt, wordExplanationUrl } from "./lib/chatgptWord";
 import { createPortal, flushSync } from "react-dom";
 import { wordsData } from "./data/words";
 import { literalGlosses } from "./data/literalGlosses";
@@ -2193,6 +2193,59 @@ function Writing({ words, initialWord, rate, drawingPrecision, onRate }: { words
   );
 }
 
+function ChatGPTPromptSettings() {
+  const [saved, setSaved] = useState(loadWordPromptTemplate);
+  const [draft, setDraft] = useState(saved);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState(false);
+  const previewWord = { hanzi: "小学", pinyin: "xiǎoxué", meaningNl: "lagere school", level: 1 as const };
+  const dirty = draft.trim() !== saved;
+  const missingWord = !draft.includes("{hanzi}");
+  function persist(template: string) {
+    try {
+      saveWordPromptTemplate(template);
+      const current = loadWordPromptTemplate();
+      setSaved(current);
+      setDraft(current);
+      setError(false);
+      setMessage("Prompt opgeslagen.");
+    } catch {
+      setError(true);
+      setMessage("Opslaan mislukt. Controleer of lokale opslag beschikbaar is.");
+    }
+  }
+  return <details className="settings-collapsible prompt-settings">
+    <summary><span>ChatGPT-prompt</span><b aria-hidden="true">⌄</b></summary>
+    <div className="settings-card prompt-settings-content">
+      <p>Pas de uitleg aan die je via ChatGPT of Kopieer bij elk woord opvraagt. De variabelen worden automatisch ingevuld.</p>
+      <div className="prompt-variable-list">
+        {[
+          ["{hanzi}", "Chinese karakters"], ["{pinyin}", "Uitspraak"], ["{betekenis}", "Betekenis"],
+          ["{hsk}", "HSK-niveau"], ["{niveauRegel}", "Woordenschat op het juiste niveau"],
+        ].map(([token, description]) => <div key={token}><code>{token}</code><span>{description}</span></div>)}
+      </div>
+      <label className="prompt-editor-label" htmlFor="chatgpt-prompt-editor"><strong>Prompt</strong></label>
+      <textarea id="chatgpt-prompt-editor" className="chatgpt-prompt-editor" value={draft} rows={14}
+        onChange={event => { setDraft(event.target.value); setMessage(""); setError(false); }} />
+      {missingWord && <p className="prompt-setting-warning">Voeg de variabele {"{hanzi}"} toe, zodat ChatGPT weet welk woord je bedoelt.</p>}
+      <div className="prompt-settings-buttons">
+        <button type="button" className="button primary-button" disabled={!dirty || !draft.trim() || missingWord} onClick={() => persist(draft)}>Opslaan</button>
+        <button type="button" className="button secondary-button" disabled={draft === DEFAULT_WORD_PROMPT} onClick={() => {
+          setDraft(DEFAULT_WORD_PROMPT); setMessage("Standaardprompt geladen. Klik op Opslaan om te bevestigen."); setError(false);
+        }}>Standaard</button>
+      </div>
+      {message && <p role="status" className={error ? "prompt-setting-warning" : "prompt-setting-message"}>{message}</p>}
+      <details className="prompt-preview">
+        <summary>Voorbeeld met 小学</summary>
+        <pre>{wordExplanationPrompt(previewWord, draft)}</pre>
+      </details>
+      <a className="button secondary-button prompt-test-link" href={wordExplanationUrl(previewWord, draft)} target="_blank" rel="noopener noreferrer"
+        onClick={event => { if (!draft.trim() || missingWord) event.preventDefault(); }} aria-disabled={!draft.trim() || missingWord}>Test in ChatGPT <MonoIcon name="external" size={16} /></a>
+      <p className="prompt-storage-note">Je prompt wordt lokaal op dit toestel bewaard.</p>
+    </div>
+  </details>;
+}
+
 function SettingsView({
   settings,
   theme,
@@ -2214,6 +2267,7 @@ function SettingsView({
       <section className="settings-card"><h2>Weergave</h2><div className="appearance-choices"><button type="button" className={theme === "light" ? "active" : ""} onClick={() => onThemeChange("light")}>Licht</button><button type="button" className={theme === "dark" ? "active" : ""} onClick={() => onThemeChange("dark")}>Donker</button></div>
         <ToneHintSwitch enabled={settings.toneHints} onChange={toneHints => onChange({ toneHints })} />
       </section>
+      <ChatGPTPromptSettings />
       <section className="settings-card">
         <h2>Actieve niveaus</h2>
         <div className="level-selector left">
