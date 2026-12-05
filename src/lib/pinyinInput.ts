@@ -20,7 +20,7 @@ export function applyPinyinTone(value: string, start: number, end: number, tone:
       else spelling += plain[i] === "v" ? "ü" : plain[i];
     }
     positions.push(original.length);
-    const syllables = /(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])?(?:iang|iong|uang|ueng|ang|eng|ing|ong|iao|ian|uai|uan|uen|üan|üe|ün|ai|ei|ao|ou|an|en|ia|ie|iu|in|ua|uo|ui|un|ue|[aeiouü])[0-5]?/g;
+    const syllables = /(?:er|(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])?(?:iang|iong|uang|ueng|ang|eng|ing|ong|iao|ian|uai|uan|uen|üan|üe|ün|ai|ei|ao|ou|an|en|ia|ie|iu|in|ua|uo|ui|un|ue|[aeiouü]))[0-5]?/g;
     for (const match of spelling.matchAll(syllables)) {
       tokens.push({ start: chunk.index + positions[match.index], end: chunk.index + positions[match.index + match[0].length], text: match[0] });
     }
@@ -43,7 +43,10 @@ export function applyPinyinTone(value: string, start: number, end: number, tone:
   const original = value.slice(token.start, token.end);
   if (original === original.toUpperCase()) syllable = syllable.toUpperCase();
   else if (original[0] === original[0].toUpperCase()) syllable = syllable[0].toUpperCase() + syllable.slice(1);
-  return { value: value.slice(0, token.start) + syllable + value.slice(token.end), cursor: token.start + syllable.length };
+  // Preserve any text after the edited syllable that was already before the caret
+  // (for example an erhua suffix or a trailing space).
+  const cursor = token.start + syllable.length + Math.max(0, end - token.end);
+  return { value: value.slice(0, token.start) + syllable + value.slice(token.end), cursor };
 }
 
 export function applyPinyinUmlaut(value: string, start: number, end: number): PinyinEdit {

@@ -54,6 +54,13 @@ for (const [input, cursor, selectedTone, expected] of [
  ['ni ',3,3,'nǐ '], ['nihao',2,3,'nǐhao'],
 ]) assert.equal(tone(input,cursor,cursor,selectedTone).value,expected,input);
 assert.deepEqual(tone('ni hao',3,6,3), {value:'ni hǎo',cursor:6});
+assert.deepEqual(tone('er',2,2,2), {value:'ér',cursor:2});
+assert.deepEqual(tone('ér',2,2,3), {value:'ěr',cursor:2});
+assert.deepEqual(tone('er2',3,3,4), {value:'èr',cursor:2});
+assert.deepEqual(tone('huar',4,4,1), {value:'huār',cursor:4});
+assert.deepEqual(tone('ni ',3,3,3), {value:'nǐ ',cursor:3});
+assert.deepEqual(tone('nihao',2,2,3), {value:'nǐhao',cursor:2});
+assert.deepEqual(tone('nu:',3,3,3), {value:'nǚ',cursor:2});
 console.log('Tone editing: caret, selection, placement, replacement, neutral tone and keyboard aliases passed.');
 
 const { pinyinFeedback: feedback } = await import('../src/lib/practiceDirections.ts');

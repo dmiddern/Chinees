@@ -818,9 +818,9 @@ function Learn({
     const edit = tone === "ü"
       ? applyPinyinUmlaut(pinyinInput, start, end)
       : applyPinyinTone(pinyinInput, start, end, tone);
-    setPinyinInput(edit.value);
+    flushSync(() => setPinyinInput(edit.value));
     input.focus({ preventScroll: true });
-    requestAnimationFrame(() => input.setSelectionRange(edit.cursor, edit.cursor));
+    input.setSelectionRange(edit.cursor, edit.cursor);
   }
   const currentResult = session?.results?.[session.index];
   const pinyinCorrect = currentResult?.pinyinCorrect ?? (currentResult?.reason === "pinyin" || currentResult?.reason === "tone" ? currentResult.correct : null);
