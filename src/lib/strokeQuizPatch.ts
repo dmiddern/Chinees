@@ -76,6 +76,7 @@ function installQuiz(
       leniency: 1.5,
       acceptBackwardsStrokes: false,
       onMistake: (data) => {
+        target.dataset.writingAttempted = "true";
         const count = (missesPerStroke.get(data.strokeNum) || 0) + 1;
         missesPerStroke.set(data.strokeNum, count);
         status.className = "stroke-quiz-status is-error";
@@ -84,11 +85,13 @@ function installQuiz(
           : `Niet juist — poging ${count}/3`;
       },
       onCorrectStroke: (data) => {
+        target.dataset.writingAttempted = "true";
         missesPerStroke.delete(data.strokeNum);
         status.className = "stroke-quiz-status";
         status.textContent = `Juist — streek ${data.strokeNum + 1}`;
       },
       onComplete: (summary) => {
+        target.dataset.writingAttempted = "true";
         status.className = "stroke-quiz-status is-complete";
         status.textContent = summary.totalMistakes === 0
           ? "Perfect — foutloos"

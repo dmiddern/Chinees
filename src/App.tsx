@@ -958,7 +958,50 @@ function Learn({
     });
   }
 
+  function submitTextAnswers(allowIncomplete = false) {
+    if (activeSession.revealed) return;
+    if (!allowIncomplete && ((needsPinyin && !pinyinInput.trim()) || (needsMeaning && !meaningInput.trim()))) return;
+    if (combined) {
+      if (!allowIncomplete && needsWriting && !pending?.writingMistakes) {
+        pinyinInputRef.current?.blur();
+        return;
+      }
+      const updated = recordOutcome(true, "combined");
+      if (updated) onSessionChange({ ...updated, revealed: true });
+      return;
+    }
+    if (needsMeaning) {
+      const match = promptMatches.find(candidate => checkMeaning(meaningInput, candidate));
+      const updated = recordOutcome(!!match, "meaning", { meaning: meaningInput, meaningCorrect: !!match, answerWordId: match?.id });
+      if (updated) onSessionChange({ ...updated, revealed: true });
+      return;
+    }
+    const updated = recordOutcome(checkPinyinAnswer(pinyinInput, activeWord, exercise.direction, words), "pinyin", { input: pinyinInput });
+    if (updated) onSessionChange({ ...updated, revealed: true });
+  }
+
   function next() {
+    if (!activeSession.revealed && !currentResult) {
+      const writingStarted = needsWriting && (Boolean(pending?.writingMistakes?.length) ||
+        Boolean(document.querySelector(".flashcard .stroke-quiz-practice [data-writing-attempted='true']")));
+      if (toneOnly && /[1-5]/.test(toneSelection)) {
+        const answer = toneExerciseAnswer(toneParts, toneSelection);
+        const match = answer ? promptMatches.find(candidate => checkPinyinAnswer(answer, candidate, exercise.direction, [candidate])) : undefined;
+        const partialAnswer = toneParts.map((part, index) => /[1-5]/.test(toneSelection[index]) ? part.spelling + toneSelection[index] : "").filter(Boolean).join(" ");
+        const updated = recordOutcome(!!match, "tone", { input: answer || partialAnswer, answerWordId: match?.id });
+        if (updated) onSessionChange({ ...updated, revealed: true });
+        return;
+      }
+      if ((needsPinyin && pinyinInput.trim()) || (needsMeaning && meaningInput.trim()) || (combined && writingStarted)) {
+        submitTextAnswers(true);
+        return;
+      }
+      if (writingStarted) {
+        const updated = recordOutcome(false, "writing");
+        if (updated) onSessionChange({ ...updated, revealed: true });
+        return;
+      }
+    }
     onSessionChange(advanceLearningSession(activeSession));
   }
 
@@ -1070,24 +1113,7 @@ function Learn({
               </div>}
               {(needsPinyin || needsMeaning) && <form id="practice-answer-form" className="pinyin-answer-form" onSubmit={event => {
                 event.preventDefault();
-                if ((needsPinyin && !pinyinInput.trim()) || (needsMeaning && !meaningInput.trim())) return;
-                if (combined) {
-                  if (needsWriting && !pending?.writingMistakes) {
-                    pinyinInputRef.current?.blur();
-                    return;
-                  }
-                  const updated = recordOutcome(true, "combined");
-                  if (updated) onSessionChange({ ...updated, revealed: true });
-                  return;
-                }
-                if (needsMeaning) {
-                  const match = promptMatches.find(candidate => checkMeaning(meaningInput, candidate));
-                  const updated = recordOutcome(!!match, "meaning", { meaning: meaningInput, meaningCorrect: !!match, answerWordId: match?.id });
-                  if (updated) onSessionChange({ ...updated, revealed: true });
-                  return;
-                }
-                const updated = recordOutcome(checkPinyinAnswer(pinyinInput, word, exercise.direction, words), "pinyin", { input: pinyinInput });
-                if (updated) onSessionChange({ ...updated, revealed: true });
+                submitTextAnswers();
               }}>
                 {needsMeaning && <>
                   <label htmlFor="meaning-answer">NL</label>
@@ -1122,6 +1148,7 @@ function Learn({
                 {writingIsAccepted(currentResult.writingMistakes || []) ? "✓ 汉字 correct" : "✕ 汉字 fout"}
               </p>}
               {currentResult?.reason === "writing" && <p role="status">{currentResult.correct ? "✓ 汉字 correct" : "✕ 汉字 fout"}</p>}
+              {currentResult?.reason === "combined" && needsPinyin && !currentResult.input?.trim() && <p role="status">✕ Pinyin niet ingevuld</p>}
               {currentResult?.reason !== "revealed" && pinyinCorrect === true && <p className="pinyin-feedback-correct" role="status">{combined ? "✓ Pinyin correct" : "✓ Correct!"}</p>}
               {feedback && <section className="pinyin-feedback-error" role="status" aria-label="Antwoord verbeteren">
                 <p>Jouw antwoord: <b>{displayPinyinTones(feedbackInput, feedback.expected)}</b></p>
