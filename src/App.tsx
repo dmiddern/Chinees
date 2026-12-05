@@ -24,6 +24,7 @@ type Tab = "home" | "learn" | "guide" | "words" | "lists" | "write" | "sentences
 
 interface Settings {
   toneHints: boolean;
+  dailyGoal: number;
   levels: HskLevel[];
   direction: Direction;
   speechRate: number;
@@ -32,7 +33,12 @@ interface Settings {
 
 const words = [...(wordsData as Word[]), ...loadCustomWords()];
 const hskLevels: HskLevel[] = [1, 2, 3, 4, 5, 6, "7-9"];
-const DAILY_WORD_COUNT = 5;
+const DEFAULT_DAILY_GOAL = 5;
+function normalizeDailyGoal(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(5, Math.min(50, Math.round(value / 5) * 5))
+    : DEFAULT_DAILY_GOAL;
+}
 const singleCharacterMeanings = new Map(
   words
     .filter((word) => [...word.hanzi].length === 1)
@@ -48,6 +54,7 @@ function literalMeaning(word: Word) {
 }
 const defaultSettings: Settings = {
   toneHints: false,
+  dailyGoal: DEFAULT_DAILY_GOAL,
   levels: [1],
   direction: "zh-nl",
   speechRate: 0.72,
@@ -94,7 +101,10 @@ function App() {
   const openSettings = () => { if (tab !== "settings") setLastMainTab(tab); setTab("settings"); };
   useEffect(() => { localStorage.setItem("chinees.theme", theme); document.documentElement.dataset.appTheme = theme; }, [theme]);
   const [progress, setProgress] = useState<ProgressMap>(() => loadProgress());
-  const [settings, setSettings] = useState<Settings>(() => loadSettings(defaultSettings));
+  const [settings, setSettings] = useState<Settings>(() => {
+    const stored = loadSettings(defaultSettings);
+    return { ...stored, dailyGoal: normalizeDailyGoal(stored.dailyGoal) };
+  });
   const [dailySets, setDailySets] = useState<DailySetMap>(() => loadDailySets());
   const [articleProgress, setArticleProgress] = useState<ArticleProgressMap>(() => loadArticleProgress());
   const [customLists, setCustomLists] = useState<CustomWordList[]>(() => loadCustomLists());
@@ -208,7 +218,7 @@ function App() {
   }
 
   function generateDailySet() {
-    setDailySets((current) => createDailySet(current, levelWords, settings.levels, DAILY_WORD_COUNT, progress));
+    setDailySets((current) => createDailySet(current, levelWords, settings.levels, settings.dailyGoal, progress));
   }
 
   function startToday(direction: Direction) {
@@ -2159,6 +2169,13 @@ function SettingsView({
             </button>
           ))}
         </div>
+      </section>
+      <section className="settings-card">
+        <h2>Daglijsten</h2>
+        <label>
+          <span><strong>Woorden per daglijst</strong><small>{settings.dailyGoal} woorden</small></span>
+          <input type="range" min="5" max="50" step="5" value={settings.dailyGoal} onChange={(event) => onChange({ dailyGoal: normalizeDailyGoal(Number(event.target.value)) })} />
+        </label>
       </section>
       <section className="settings-card">
         <label>
