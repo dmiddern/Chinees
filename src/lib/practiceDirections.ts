@@ -103,6 +103,38 @@ export function toneExerciseParts(text: string): { spelling: string; tone: strin
   return [];
 }
 
+/** Keep dictionary spelling and punctuation intact while colouring whole syllables. */
+export function pinyinToneSegments(pinyin: string): { text: string; tone: number }[] {
+  return pinyin.split(/([/\s'’·-]+)/u).flatMap(chunk => {
+    const parts = toneExerciseParts(chunk);
+    if (!parts.length) return [{ text: chunk, tone: 5 }];
+    const segments: { text: string; tone: number }[] = [];
+    let offset = 0;
+    for (const part of parts) {
+      const expected = part.spelling + part.tone;
+      let end = offset;
+      for (let i = offset + 1; i <= chunk.length; i++) {
+        if (normalizePinyin(chunk.slice(offset, i)) === expected) end = i;
+      }
+      if (end === offset) return [{ text: chunk, tone: 5 }];
+      segments.push({ text: chunk.slice(offset, end), tone: Number(part.tone) });
+      offset = end;
+    }
+    return offset === chunk.length ? segments : [{ text: chunk, tone: 5 }];
+  });
+}
+
+export function dailyHanziTones(hanzi: string, pinyin: string): number[] {
+  const characters = [...hanzi].filter(character => /[\u3400-\u9fff]/u.test(character));
+  const parts = toneExerciseParts(pinyin);
+  const tones = parts.map(part => Number(part.tone));
+  if (characters.length === tones.length) return tones;
+  // 儿 can be a written suffix rather than a separate pronounced syllable.
+  if (characters.length === tones.length + 1 && /[儿兒]/u.test(characters.at(-1) || "") &&
+      parts.at(-1)?.spelling.endsWith("r")) return [...tones, tones.at(-1)!];
+  return characters.map(() => 5);
+}
+
 export function toneExerciseAnswer(parts: ReturnType<typeof toneExerciseParts>, selected: string): string {
   if (!parts.length || selected.length !== parts.length || !/^[1-5]+$/.test(selected)) return "";
   return parts.map((part,index) => part.spelling + selected[index]).join(" ");

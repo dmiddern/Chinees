@@ -185,3 +185,16 @@ assert.equal(displayPinyinTones("xi1'an1"),"xī'ān");
 assert.equal(displayPinyinTones("fei3 ji1","fēijí"),"fěijī");
 assert.equal(displayPinyinTones("fei3 qi1","fēijī"),"fěi qī");
 console.log("Pinyin feedback preserves dictionary word boundaries and apostrophes without changing selected tones.");
+
+const { pinyinToneSegments, dailyHanziTones } = await import('../src/lib/practiceDirections.ts');
+assert.deepEqual(pinyinToneSegments('xiǎoxué'), [{text:'xiǎo',tone:3},{text:'xué',tone:2}]);
+assert.deepEqual(pinyinToneSegments('chāoshì'), [{text:'chāo',tone:1},{text:'shì',tone:4}]);
+assert.deepEqual(pinyinToneSegments('māma'), [{text:'mā',tone:1},{text:'ma',tone:5}]);
+assert.deepEqual(pinyinToneSegments('gèrén'), [{text:'gè',tone:4},{text:'rén',tone:2}]);
+assert.deepEqual(pinyinToneSegments('ér'), [{text:'ér',tone:2}]);
+assert.equal(pinyinToneSegments("xī’ān / xi1 an1").map(part => part.text).join(""), "xī’ān / xi1 an1");
+assert.deepEqual(dailyHanziTones('小学','xiǎoxué'), [3,2]);
+assert.deepEqual(dailyHanziTones('超市','chāoshì'), [1,4]);
+assert.deepEqual(dailyHanziTones('好玩儿','hǎowánr'), [3,2,2]);
+assert.deepEqual(dailyHanziTones('女儿','nǚér'), [3,2]);
+console.log('Daily list tone colours preserve spelling and match individual syllables.');

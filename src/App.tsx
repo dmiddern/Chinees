@@ -1,6 +1,6 @@
 import { exerciseKey, writingIsAccepted, recordPracticeResult, sessionMistakes, saveLastMistakes, loadLastMistakes, type ResultReason, type PracticeResult } from "./lib/practiceResults";
 import { applyPinyinTone, applyPinyinUmlaut } from "./lib/pinyinInput";
-import { formLabels, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones } from "./lib/practiceDirections";
+import { formLabels, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones, pinyinToneSegments, dailyHanziTones } from "./lib/practiceDirections";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { wordsData } from "./data/words";
@@ -2344,14 +2344,19 @@ function DailySetSheet({
           </button>
         </div>
         <div className="daily-set-words">
-          {dayWords.map((word, index) => (
-            <button key={word.id} onClick={() => onSelect(word)}>
+          {dayWords.map((word, index) => {
+            const tones = dailyHanziTones(word.hanzi, word.pinyin);
+            let characterIndex = 0;
+            const toneStyle = (tone: number) => ({ color: tone >= 1 && tone <= 4 ? `var(--tone-${tone})` : "var(--primary)" });
+            return <button key={word.id} onClick={() => onSelect(word)}>
               <span>{index + 1}</span>
-              <strong>{word.hanzi}</strong>
-              <span><b>{word.pinyin}</b><small>{word.meaningNl}</small></span>
+              <strong data-tone-colors="off">{[...word.hanzi].map((character, i) =>
+                <span key={i} style={toneStyle(/[\u3400-\u9fff]/u.test(character) ? tones[characterIndex++] : 5)}>{character}</span>
+              )}</strong>
+              <span><b>{pinyinToneSegments(word.pinyin).map((part, i) => <span key={i} style={toneStyle(part.tone)}>{part.text}</span>)}</b><small>{word.meaningNl}</small></span>
               <span aria-hidden="true">›</span>
-            </button>
-          ))}
+            </button>;
+          })}
         </div>
       </article>
     </div>
