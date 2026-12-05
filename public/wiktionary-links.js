@@ -47,7 +47,7 @@ function addResultLinks() {
 
 function addSheetLink() {
   const sheet = document.querySelector(".word-sheet");
-  if (!sheet || sheet.querySelector(".sheet-wiktionary")) return;
+  if (!sheet || sheet.querySelector(".word-detail-actions, .sheet-wiktionary")) return;
   const hanzi = sheet.querySelector(".sheet-hanzi")?.textContent?.trim();
   if (!hanzi) return;
   const audioButton = sheet.querySelector(".audio-button");
