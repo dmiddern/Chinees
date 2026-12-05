@@ -2,6 +2,7 @@ import { exerciseKey, writingIsAccepted, recordPracticeResult, sessionMistakes, 
 import { applyPinyinTone, applyPinyinUmlaut } from "./lib/pinyinInput";
 import { formLabels, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones, pinyinToneSegments, dailyHanziTones } from "./lib/practiceDirections";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { wordExplanationPrompt, wordExplanationUrl } from "./lib/chatgptWord";
 import { createPortal, flushSync } from "react-dom";
 import { wordsData } from "./data/words";
 import { literalGlosses } from "./data/literalGlosses";
@@ -61,7 +62,7 @@ const defaultSettings: Settings = {
   drawingPrecision: "normal",
 };
 
-type IconName = "learn" | "theory" | "words" | "lists" | "write" | "settings" | "plus" | "speaker" | "info" | "search" | "pencil" | "bookmark" | "bookmark-filled" | "save";
+type IconName = "learn" | "theory" | "words" | "lists" | "write" | "settings" | "plus" | "speaker" | "info" | "search" | "pencil" | "bookmark" | "bookmark-filled" | "save" | "share";
 function MonoIcon({ name, size = 22 }: { name: IconName; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
   return <svg {...common}>
@@ -72,6 +73,7 @@ function MonoIcon({ name, size = 22 }: { name: IconName; size?: number }) {
     {name === "write" && <><path d="M4 20h16M5 16l-.5 3.5L8 19l11-11-3-3z"/><path d="m14 7 3 3"/></>}
     {name === "settings" && <><circle cx="12" cy="12" r="3"/><path d="m19 13 2 1-1.5 3-2.1-.5c-.5.5-1 .8-1.6 1L15 20h-3l-.6-2.5c-.6-.2-1.2-.5-1.7-1l-2.1.5L6 14l2-1a7 7 0 0 1 0-2l-2-1 1.6-3 2.1.5c.5-.5 1.1-.8 1.7-1L12 4h3l.8 2.5c.6.2 1.1.5 1.6 1l2.1-.5L21 10l-2 1a8 8 0 0 1 0 2Z" transform="translate(-1.5)"/></>}
     {name === "plus" && <path d="M12 5v14M5 12h14"/>}
+    {name === "share" && <><path d="M12 15V3m-4 4 4-4 4 4"/><path d="M8 10H5v11h14V10h-3"/></>}
     {name === "save" && <><path d="M4 3h14l3 3v15H3V3z"/><path d="M7 3v7h10V3M7 21v-8h10v8M14 3v5"/></>}
     {(name === "bookmark" || name === "bookmark-filled") && <path d="M6 4.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2V21l-6-4-6 4z" fill={name === "bookmark-filled" ? "currentColor" : "none"}/>} 
     {name === "speaker" && <><path d="M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 0 1 0 6M19.5 6a8 8 0 0 1 0 12"/></>}
@@ -1162,6 +1164,7 @@ function Learn({
               <div className="answer-pronunciation">
                 <span className="answer-pinyin">{word.pinyin}</span>
                 <button className="answer-audio-button" type="button" aria-label="Uitspraak afspelen" title="Uitspraak afspelen" onClick={() => speakMandarin(word.hanzi, settings.speechRate)}><MonoIcon name="speaker" size={20} /></button>
+                <ChatGPTWordLink word={word} />
               </div>
               <div className="answer-meaning">{word.meaningNl}</div>
               {showLiteral && <p className="answer-literal">Letterlijk: {literal}</p>}
@@ -2282,7 +2285,11 @@ function WordSheet({
         <div className="sheet-meaning">{word.meaningNl}</div>
         <div className="literal-meaning sheet-literal"><span>Letterlijk</span>{literalMeaning(word)}</div>
         <p className="word-type">{word.wordType}</p>
-        <button className="audio-button" onClick={() => speakMandarin(word.hanzi, speechRate)}>◖)) Luister</button>
+        <div className="word-sheet-share-actions">
+          <button className="audio-button" onClick={() => speakMandarin(word.hanzi, speechRate)}>◖)) Luister</button>
+          <ChatGPTWordLink word={word} />
+        </div>
+        <CopyWordPrompt key={word.id} word={word} />
         <WordExampleCard word={word} speechRate={speechRate} />
         {lists.length > 0 && (
           <details className="word-sheet-lists">
@@ -2317,6 +2324,25 @@ function SkillSummary({ label, status }: { label: string; status: string }) {
   return <div><span>{label}</span><strong className={status}>{names[status]}</strong></div>;
 }
 
+function ChatGPTWordLink({ word }: { word: Word }) {
+  return <a className="chatgpt-word-share" href={wordExplanationUrl(word)} target="_blank" rel="noopener noreferrer"
+    aria-label={`Vraag uitleg over ${word.hanzi} aan ChatGPT`} title="Uitleg in ChatGPT">
+    <MonoIcon name="share" size={21} />
+  </a>;
+}
+
+function CopyWordPrompt({ word }: { word: Word }) {
+  const [copied, setCopied] = useState(false);
+  return <button type="button" className="chatgpt-copy-prompt" onClick={async () => {
+    try {
+      await navigator.clipboard.writeText(wordExplanationPrompt(word));
+      setCopied(true);
+    } catch {
+      window.prompt("Kopieer deze prompt voor ChatGPT:", wordExplanationPrompt(word));
+    }
+  }}>{copied ? "Prompt gekopieerd" : "Kopieer ChatGPT-prompt"}</button>;
+}
+
 function DailySetSheet({
   set,
   settings,
@@ -2348,14 +2374,14 @@ function DailySetSheet({
             const tones = dailyHanziTones(word.hanzi, word.pinyin);
             let characterIndex = 0;
             const toneStyle = (tone: number) => ({ color: tone >= 1 && tone <= 4 ? `var(--tone-${tone})` : "var(--primary)" });
-            return <button key={word.id} onClick={() => onSelect(word)}>
+            return <div className="daily-set-row" key={word.id}><button onClick={() => onSelect(word)}>
               <span>{index + 1}</span>
               <strong data-tone-colors="off">{[...word.hanzi].map((character, i) =>
                 <span key={i} style={toneStyle(/[\u3400-\u9fff]/u.test(character) ? tones[characterIndex++] : 5)}>{character}</span>
               )}</strong>
               <span><b>{pinyinToneSegments(word.pinyin).map((part, i) => <span key={i} style={toneStyle(part.tone)}>{part.text}</span>)}</b><small>{word.meaningNl}</small></span>
               <span aria-hidden="true">›</span>
-            </button>;
+            </button><ChatGPTWordLink word={word} /></div>;
           })}
         </div>
       </article>
