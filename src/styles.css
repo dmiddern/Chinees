@@ -1675,3 +1675,8 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 .learn-page .flashcard-scroll .practice-answer-actions.has-check .practice-reveal-button{flex:0 0 46px;width:46px;padding:0}
 .learn-page .practice-answer-actions .practice-reveal-button:hover{background:var(--surface)}
 .learn-page .practice-answer-actions .button:focus-visible{outline:2px solid var(--accent-hover);outline-offset:2px}
+
+/* Icon-only paired answer actions with equal touch targets. */
+.learn-page .flashcard-scroll .practice-answer-actions.has-check{gap:10px}
+.learn-page .flashcard-scroll .practice-answer-actions.has-check .button{flex:0 0 52px;width:52px;height:46px;min-height:46px;padding:0}
+.learn-page .flashcard-scroll .practice-answer-actions.has-check .button>svg{width:23px;height:23px;flex:0 0 23px}
