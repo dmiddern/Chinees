@@ -759,15 +759,14 @@ function PinyinToneButtons({ onChoose, selected, editing = false }: { onChoose: 
 }
 
 function DisplayToggle({ label, enabled, onChange, icon, disabled = false }: { label: string; enabled: boolean; onChange: (enabled: boolean) => void; icon: "hint" | "pronunciation"; disabled?: boolean }) {
-  return <button type="button" className="display-toggle" aria-pressed={enabled} disabled={disabled}
+  return <button type="button" className="display-toggle" aria-label={label} aria-pressed={enabled} disabled={disabled}
     title={disabled ? "Toonhint beschikbaar na het antwoord" : label + (enabled ? " aan" : " uit")}
     onClick={() => onChange(!enabled)}>
     <span className="display-toggle-pill">
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         {icon === "hint" ? <path d="M2 14l5-8 5 8 6-8"/> : <><path d="M4 7h12l-3-3M16 13H4l3 3"/><path d="M16 7v2M4 13v-2"/></>}
       </svg>
-      <span>{label}</span>
-      {enabled && <svg className="display-toggle-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3.5 8 3 3 6-6"/></svg>}
+
     </span>
   </button>;
 }

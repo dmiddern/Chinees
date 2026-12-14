@@ -13,8 +13,8 @@ function ToneLine({ parts, spoken = false }: {parts: SandhiPart[]; spoken?: bool
 export default function TonePinyin({ hanzi, pinyin }: {hanzi: string; pinyin: string}) {
   const forms = pronunciationForms(hanzi,pinyin);
   return <span className="tone-pinyin" data-base-pinyin={forms.base}>
-    <span className="tone-base-line">{forms.changed && <span className="tone-detail tone-label">Basis </span>}<ToneLine parts={forms.baseParts}/></span>
-    {forms.changed && <span className="tone-detail tone-spoken-line"><span className="tone-label">{forms.complex ? "Uitspraak (indicatief)" : "Uitspraak"} </span><ToneLine parts={forms.spokenParts} spoken/></span>}
+    <span className="tone-base-line"><ToneLine parts={forms.baseParts}/></span>
+    {forms.changed && <span className="tone-detail tone-spoken-line" aria-label={(forms.complex ? "Mogelijke uitspraak: " : "Uitspraak: ") + forms.spoken}><span className="tone-parenthesis">(</span><ToneLine parts={forms.spokenParts} spoken/><span className="tone-parenthesis">)</span></span>}
     {forms.complex && <span className="tone-detail tone-label tone-uncertainty">Derde tonen kunnen variëren volgens woordgroepering.</span>}
     {forms.changed && forms.unknownNeutral && <span className="tone-detail tone-label tone-uncertainty">Niet alle basistonen zijn eenduidig.</span>}
   </span>;

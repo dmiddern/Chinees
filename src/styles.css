@@ -1582,3 +1582,14 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
  .learn-page .flashcard-meta .display-toggle-pill>svg:not(.display-toggle-check){width:12px;height:12px}
  .learn-page .flashcard-meta .display-toggle-pill>svg.display-toggle-check{display:none}
 }
+
+/* Icon-only display controls: quiet appearance, full-size touch targets. */
+.display-controls{gap:0}
+.display-toggle{width:44px;min-width:44px;height:44px;padding:0;flex:0 0 44px}
+.display-toggle-pill{box-sizing:border-box;width:32px;height:32px;min-height:32px;padding:0;gap:0;border-radius:9px}
+.display-toggle-pill>svg{width:19px;height:19px}
+.display-toggle[aria-pressed="false"] .display-toggle-pill{background:transparent;border-color:transparent;color:var(--secondary)}
+.display-toggle[aria-pressed="true"] .display-toggle-pill{background:var(--surface);border-color:var(--accent-hover);color:var(--accent-hover)}
+@media(max-width:360px){.learn-page .flashcard-meta .display-toggle-pill{padding:0;gap:0}.learn-page .flashcard-meta .display-toggle-pill>svg:not(.display-toggle-check){width:19px;height:19px}}
+.tone-spoken-line{font-size:.78em;font-weight:600;color:var(--secondary);line-height:1.35}
+.tone-parenthesis{color:var(--secondary);font-weight:400}
