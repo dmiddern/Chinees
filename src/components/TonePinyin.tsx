@@ -14,8 +14,8 @@ export default function TonePinyin({ hanzi, pinyin }: {hanzi: string; pinyin: st
   const forms = pronunciationForms(hanzi,pinyin);
   return <span className="tone-pinyin" data-base-pinyin={forms.base}>
     <span className="tone-base-line">{forms.changed && <span className="tone-detail tone-label">Basis </span>}<ToneLine parts={forms.baseParts}/></span>
-    {forms.changed && <span className="tone-detail tone-spoken-line"><span className="tone-label">{forms.complex ? "Uitspraak (mogelijke)" : "Uitspraak"} </span><ToneLine parts={forms.spokenParts} spoken/>{forms.neutral && <span className="tone-label tone-neutral-note"> · 0 = neutraal</span>}</span>}
-    {forms.complex && <span className="tone-detail tone-label tone-uncertainty">Bij drie of meer derde tonen hangt de uitspraak af van de woordgroepering.</span>}
-    {forms.unknownNeutral && <span className="tone-detail tone-label tone-uncertainty">Niet elke neutrale lettergreep heeft een eenduidige basistoon in de woordenlijst.</span>}
+    {forms.changed && <span className="tone-detail tone-spoken-line"><span className="tone-label">{forms.complex ? "Uitspraak (indicatief)" : "Uitspraak"} </span><ToneLine parts={forms.spokenParts} spoken/></span>}
+    {forms.complex && <span className="tone-detail tone-label tone-uncertainty">Derde tonen kunnen variëren volgens woordgroepering.</span>}
+    {forms.changed && forms.unknownNeutral && <span className="tone-detail tone-label tone-uncertainty">Niet alle basistonen zijn eenduidig.</span>}
   </span>;
 }

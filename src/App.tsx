@@ -758,15 +758,26 @@ function PinyinToneButtons({ onChoose, selected, editing = false }: { onChoose: 
   })}</>;
 }
 
-function ToneHintSwitch({ enabled, onChange }: { enabled: boolean; onChange: (enabled: boolean) => void }) {
-  return <label className="tone-hint-setting">
-    <strong>Toonhint</strong>
-    <input type="checkbox" role="switch" checked={enabled} onChange={event => onChange(event.target.checked)} />
-  </label>;
+function DisplayToggle({ label, enabled, onChange, icon, disabled = false }: { label: string; enabled: boolean; onChange: (enabled: boolean) => void; icon: "hint" | "pronunciation"; disabled?: boolean }) {
+  return <button type="button" className="display-toggle" aria-pressed={enabled} disabled={disabled}
+    title={disabled ? "Toonhint beschikbaar na het antwoord" : label + (enabled ? " aan" : " uit")}
+    onClick={() => onChange(!enabled)}>
+    <span className="display-toggle-pill">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {icon === "hint" ? <path d="M2 14l5-8 5 8 6-8"/> : <><path d="M4 7h12l-3-3M16 13H4l3 3"/><path d="M16 7v2M4 13v-2"/></>}
+      </svg>
+      <span>{label}</span>
+      {enabled && <svg className="display-toggle-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3.5 8 3 3 6-6"/></svg>}
+    </span>
+  </button>;
+}
+
+function ToneHintSwitch({ enabled, onChange, disabled = false }: { enabled: boolean; onChange: (enabled: boolean) => void; disabled?: boolean }) {
+  return <DisplayToggle label="Toonhint" enabled={enabled} onChange={onChange} icon="hint" disabled={disabled}/>;
 }
 
 function SandhiSwitch({ enabled, onChange }: { enabled: boolean; onChange: (enabled: boolean) => void }) {
-  return <label className="tone-hint-setting sandhi-switch"><strong>Sandhi &amp; neutrale toon</strong><input type="checkbox" role="switch" checked={enabled} onChange={event => onChange(event.target.checked)} /></label>;
+  return <DisplayToggle label="Uitspraak" enabled={enabled} onChange={onChange} icon="pronunciation"/>;
 }
 
 function Learn({
@@ -1085,14 +1096,16 @@ function Learn({
 
       <section data-exercise-key={exerciseKey(session)} data-writing-hanzi={!session.revealed && exercise.direction.endsWith("zh") ? word.hanzi : undefined} data-writing-completed={!session.revealed && combined && pending?.writingMistakes ? JSON.stringify(pending.writingMistakes) : undefined} className={`flashcard ${combined ? "combined-card" : ""} ${session.revealed ? "revealed" : ""}`}>
         <div className="flashcard-meta">
-          {(!toneOnly || session.revealed) && <ToneHintSwitch enabled={settings.toneHints} onChange={onToneHintsChange} />}
+          <div className="display-controls" role="group" aria-label="Weergave">
+            <ToneHintSwitch enabled={settings.toneHints} onChange={onToneHintsChange} disabled={toneOnly && !session.revealed}/>
+            <SandhiSwitch enabled={settings.showSandhi} onChange={onSandhiChange}/>
+          </div>
+          <span className="flashcard-hsk-tag">{levelLabel(word.level, word.custom)}</span>
           <button className="card-bookmark-button" type="button" aria-label="Bewaren in lijst" title="Bewaren in lijst" aria-pressed={storedInLists} onClick={openBookmarkSheet}>
             <MonoIcon name={storedInLists ? "bookmark-filled" : "bookmark"} size={20} />
           </button>
-          <span className="flashcard-hsk-tag">{levelLabel(word.level, word.custom)}</span>
         </div>
         <div className="flashcard-scroll">
-          <SandhiSwitch enabled={settings.showSandhi} onChange={onSandhiChange} />
           {(session.revealed || (!toneOnly && exercise.direction.startsWith("zh-"))) && (
             <div className="prompt-mode-toggle" aria-label="Weergave van het Chinese woord">
               <button type="button" className={session.promptMode === "character" ? "active" : ""}
@@ -1502,6 +1515,7 @@ function SentencePractice({ speechRate, dailySets, showSandhi, onSandhiChange }:
         <section className="sentence-practice-panel">
           <div className="sentence-practice-session-top">
             <span>{completed ? "Afgerond" : `Zin ${session.index + 1} van ${session.queue.length}`}</span>
+            {!completed && <div className="display-controls sentence-display-controls"><SandhiSwitch enabled={showSandhi} onChange={onSandhiChange}/></div>}
             <button type="button" className="sentence-practice-reset" onClick={() => {
               if (window.confirm("De huidige oefensessie beëindigen?")) setSession(null);
             }}>Nieuwe sessie</button>
@@ -1517,7 +1531,6 @@ function SentencePractice({ speechRate, dailySets, showSandhi, onSandhiChange }:
             </div>
           ) : current && (
             <>
-              <SandhiSwitch enabled={showSandhi} onChange={onSandhiChange}/>
               <p className="sentence-practice-question">{session.direction === "zh-nl" ? "Wat betekent deze zin?" : "Hoe zeg je dit in het Chinees?"}</p>
               <div className={session.direction === "zh-nl" ? "sentence-practice-prompt hanzi" : "sentence-practice-prompt"}>
                 {session.direction === "zh-nl" ? current.chinese : current.dutch}
@@ -2278,9 +2291,11 @@ function SettingsView({
     <div className="page settings-page">
       <div className="page-title-row"><div><p className="eyebrow">Persoonlijk</p><h1>Instellingen</h1></div></div>
       <section className="settings-card"><h2>Weergave</h2><div className="appearance-choices"><button type="button" className={theme === "light" ? "active" : ""} onClick={() => onThemeChange("light")}>Licht</button><button type="button" className={theme === "dark" ? "active" : ""} onClick={() => onThemeChange("dark")}>Donker</button></div>
-        <ToneHintSwitch enabled={settings.toneHints} onChange={toneHints => onChange({ toneHints })} />
-        <SandhiSwitch enabled={settings.showSandhi} onChange={showSandhi => onChange({ showSandhi })}/>
-        <p className="tone-settings-description">Basistonen blijven altijd zichtbaar. Uitspraak toont gewijzigde tonen en een 0 bij toonverlies.</p>
+        <div className="display-controls settings-display-controls" role="group" aria-label="Toonweergave">
+          <ToneHintSwitch enabled={settings.toneHints} onChange={toneHints => onChange({ toneHints })}/>
+          <SandhiSwitch enabled={settings.showSandhi} onChange={showSandhi => onChange({ showSandhi })}/>
+        </div>
+        <p className="tone-settings-description">Uitspraak toont de natuurlijke uitspraak onder de basistonen. Een ⁰ duidt een neutrale toon aan.</p>
       </section>
       <ChatGPTPromptSettings />
       <section className="settings-card">

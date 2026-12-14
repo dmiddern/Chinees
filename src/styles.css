@@ -1554,6 +1554,31 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 .tone-shifted{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:.18em}
 .neutral-tone-mark{font-size:.68em;color:var(--secondary);margin-left:.06em}
 .tone-neutral-note{font-size:.72em}
-.sandhi-switch{font-size:.8rem;margin:.25rem 0 .45rem}
-.flashcard-scroll>.sandhi-switch{align-self:center;justify-content:center}
 .tone-settings-description{font-size:.85rem;color:var(--secondary)}
+
+/* Compact display controls: a 44px touch target with a smaller, quiet visual pill. */
+.display-controls{display:flex;align-items:center;gap:4px;min-width:0}
+.learn-page .flashcard-meta{gap:4px;justify-content:space-between}
+.learn-page .flashcard-meta .display-controls{margin-right:auto;flex:0 1 auto}
+.display-toggle{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:0;padding:0 2px;border:0;border-radius:8px;background:transparent;color:var(--secondary);font:inherit;cursor:pointer;flex:0 0 auto;box-shadow:none}
+.display-toggle-pill{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:29px;padding:4px 7px;border:1px solid var(--border);border-radius:8px;white-space:nowrap;font-size:12px;line-height:1.15;font-weight:650;background:transparent;color:inherit}
+.display-toggle-pill>svg{width:14px;height:14px;flex-shrink:0}
+.display-toggle-pill>svg.display-toggle-check{width:10px;height:10px;margin-left:0}
+.display-toggle[aria-pressed="true"] .display-toggle-pill{background:var(--surface);border-color:var(--accent-hover);color:var(--accent-hover)}
+.display-toggle[aria-pressed="false"] .display-toggle-pill{background:transparent;color:var(--secondary)}
+.display-toggle:disabled{opacity:.42;cursor:default}
+.display-toggle:focus-visible{outline:2px solid var(--accent-hover);outline-offset:1px}
+.learn-page .flashcard-meta .card-bookmark-button{flex:0 0 44px}
+.learn-page .flashcard-meta .flashcard-hsk-tag{flex:0 0 auto;white-space:nowrap}
+.learn-page .flashcard-scroll .card-instruction{padding-right:0}
+.sentence-practice-session-top{flex-wrap:wrap;gap:4px 8px}
+.sentence-display-controls{margin-left:auto}
+.settings-display-controls{margin-top:8px;flex-wrap:wrap}
+.tone-settings-description{margin:2px 0 0;line-height:1.4}
+.tone-base-line{font-weight:inherit}
+.tone-spoken-line{font-size:.82em;line-height:1.4}
+@media(max-width:360px){
+ .learn-page .flashcard-meta .display-toggle-pill{gap:3px;padding:4px 5px;font-size:11px}
+ .learn-page .flashcard-meta .display-toggle-pill>svg:not(.display-toggle-check){width:12px;height:12px}
+ .learn-page .flashcard-meta .display-toggle-pill>svg.display-toggle-check{display:none}
+}
