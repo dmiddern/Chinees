@@ -1245,7 +1245,6 @@ function Learn({
               <div className="answer-meaning" lang="nl">{word.meaningNl}</div>
               {showLiteral && <p className="answer-literal">Letterlijk: {literal}</p>}
               <WordActions word={word} speechRate={settings.speechRate} onWrite={() => setAnswerWritingOpen(true)} />
-              <WordExampleCard word={word} speechRate={settings.speechRate} compact />
             </div>
           )}
         </div>
@@ -1640,7 +1639,7 @@ function SentencePractice({ speechRate, dailySets, showSandhi, onSandhiChange }:
   );
 }
 
-function WordExampleCard({ word, speechRate, compact = false }: { word: Word; speechRate: number; compact?: boolean }) {
+function WordExampleCard({ word, speechRate }: { word: Word; speechRate: number }) {
   const [open, setOpen] = useState(false);
   const [writingCharacter, setWritingCharacter] = useState<string | null>(null);
   const examples = examplesForWord(word);
@@ -1659,9 +1658,9 @@ function WordExampleCard({ word, speechRate, compact = false }: { word: Word; sp
 
   return (
     <>
-      <button type="button" className={`examples-trigger ${compact ? "compact" : ""}`}
-        onClick={() => setOpen(true)} aria-label={`Voorbeelden voor ${word.hanzi} bekijken`}>
-        Voorbeelden <span aria-hidden="true">›</span>
+      <button type="button" className="word-examples-action"
+        onClick={() => setOpen(true)} aria-label={`Voorbeelden voor ${word.hanzi} bekijken`} title="Voorbeeldzinnen">
+        <MonoIcon name="words" size={22} /><span>Zinnen</span>
       </button>
       {open && createPortal(
         <div className="examples-modal-backdrop" onClick={() => { setWritingCharacter(null); setOpen(false); }}>
@@ -2435,7 +2434,6 @@ function WordSheet({
         <div className="literal-meaning sheet-literal"><span>Letterlijk</span>{literalMeaning(word)}</div>
         <p className="word-type">{word.wordType}</p>
         <WordActions word={word} speechRate={speechRate} onWrite={onWrite} />
-        <WordExampleCard word={word} speechRate={speechRate} />
         {lists.length > 0 && (
           <details className="word-sheet-lists">
             <summary>Toevoegen aan mijn lijsten</summary>
@@ -2471,13 +2469,14 @@ function SkillSummary({ label, status }: { label: string; status: string }) {
 
 function WordActions({ word, speechRate, onWrite }: { word: Word; speechRate: number; onWrite: () => void }) {
   return (
-    <div className="word-detail-actions" role="group" aria-label="Woordacties">
+    <div className="word-detail-actions" role="group" aria-label="Woordacties" style={{ gridTemplateColumns: "repeat(6, minmax(0, 1fr))", gap: 2 }}>
     <button type="button" onClick={() => speakMandarin(word.hanzi, speechRate)} aria-label="Luister naar de uitspraak">
       <MonoIcon name="speaker" size={22} /><span>Luister</span>
     </button>
     <button type="button" onClick={onWrite} aria-label="Oefen de schrijfwijze">
       <MonoIcon name="pencil" size={22} /><span>Schrijf</span>
     </button>
+    <WordExampleCard key={word.id} word={word} speechRate={speechRate} />
     <a className="sheet-wiktionary" href={`https://en.wiktionary.org/wiki/Special:Search?search=${encodeURIComponent(word.hanzi)}`} target="_blank" rel="noopener noreferrer" aria-label="Open Wiktionary">
       <MonoIcon name="external" size={22} /><span>Wiki</span>
     </a>
@@ -2504,7 +2503,7 @@ function CopyWordPrompt({ word }: { word: Word }) {
     } catch {
       window.prompt("Kopieer deze prompt voor ChatGPT:", wordExplanationPrompt(word));
     }
-  }}><MonoIcon name={copied ? "save" : "copy"} size={22} /><span>{copied ? "Gekopieerd" : "Kopieer"}</span></button>;
+  }}><MonoIcon name={copied ? "save" : "copy"} size={22} /><span>Kopieer</span></button>;
 }
 
 function DailySetSheet({
