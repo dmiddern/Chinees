@@ -764,7 +764,7 @@ function DisplayToggle({ label, enabled, onChange, icon, disabled = false }: { l
     onClick={() => onChange(!enabled)}>
     <span className="display-toggle-pill">
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {icon === "hint" ? <path d="M2 14l5-8 5 8 6-8"/> : <><path d="M4 7h12l-3-3M16 13H4l3 3"/><path d="M16 7v2M4 13v-2"/></>}
+        {icon === "hint" ? <path d="M2 14l5-8 5 8 6-8"/> : <><path d="M5 8a5.5 5.5 0 0 1 11 0c0 3-2.6 4-4.1 5.8C10.8 15 11 18 8.5 18A2.5 2.5 0 0 1 6 15.5"/><path d="M8 8a2.5 2.5 0 0 1 5 0c0 1.5-1.6 2-2.5 3"/></>}
       </svg>
 
     </span>
