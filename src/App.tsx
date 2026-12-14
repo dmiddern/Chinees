@@ -2481,7 +2481,7 @@ function WordActions({ word, speechRate, onWrite }: { word: Word; speechRate: nu
       <MonoIcon name="external" size={22} /><span>Wiki</span>
     </a>
     <ChatGPTWordLink word={word} labelled />
-    <CopyWordPrompt key={word.id} word={word} />
+    <CopyWord key={word.id} word={word} />
   </div>
   );
 }
@@ -2494,14 +2494,14 @@ function ChatGPTWordLink({ word, labelled = false }: { word: Word; labelled?: bo
   </a>;
 }
 
-function CopyWordPrompt({ word }: { word: Word }) {
+function CopyWord({ word }: { word: Word }) {
   const [copied, setCopied] = useState(false);
-  return <button type="button" className="chatgpt-copy-prompt" aria-label={copied ? "Prompt gekopieerd" : "Kopieer ChatGPT-prompt"} title="Kopieer ChatGPT-prompt" onClick={async () => {
+  return <button type="button" className="chatgpt-copy-prompt" aria-label={copied ? `${word.hanzi} gekopieerd` : `Kopieer ${word.hanzi}`} title={copied ? "Woord gekopieerd" : "Kopieer Chinese karakters"} onClick={async () => {
     try {
-      await navigator.clipboard.writeText(wordExplanationPrompt(word));
+      await navigator.clipboard.writeText(word.hanzi);
       setCopied(true);
     } catch {
-      window.prompt("Kopieer deze prompt voor ChatGPT:", wordExplanationPrompt(word));
+      window.prompt("Kopieer dit woord:", word.hanzi);
     }
   }}><MonoIcon name={copied ? "save" : "copy"} size={22} /><span>Kopieer</span></button>;
 }
