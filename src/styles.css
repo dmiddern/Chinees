@@ -1664,3 +1664,14 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 .learn-page .pinyin-feedback-error details{margin-top:5px}
 .learn-page .pinyin-feedback-error summary{cursor:pointer;color:var(--secondary);padding:4px 0;font-weight:600}
 .learn-page .pinyin-feedback-error ul{padding-left:17px;margin:4px 0}
+
+/* One compact answer toolbar, with an accessible secondary reveal action. */
+.learn-page .flashcard-scroll .practice-answer-actions{display:flex;align-items:stretch;justify-content:center;gap:8px;align-self:stretch;width:100%;max-width:380px;box-sizing:border-box;flex:0 0 auto;margin:10px auto 0}
+.learn-page .flashcard-scroll .practice-answer-actions .button{position:static;inset:auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;height:44px;min-width:0;padding:0 12px;border-radius:11px;line-height:1.15;font-size:14px;font-weight:650;margin:0;box-sizing:border-box;box-shadow:none}
+.learn-page .practice-answer-actions .button>svg{width:20px;height:20px;flex:0 0 20px}
+.learn-page .flashcard-scroll .practice-answer-actions .practice-check-button{flex:1 1 0;width:auto}
+.learn-page .practice-answer-actions .practice-check-button:disabled{opacity:1;background:var(--surface);color:var(--secondary);border:1px solid var(--border);cursor:not-allowed}
+.learn-page .flashcard-scroll .practice-answer-actions .practice-reveal-button{flex:1 1 0;width:auto;background:transparent;color:var(--primary);border:1px solid var(--border);align-self:auto}
+.learn-page .flashcard-scroll .practice-answer-actions.has-check .practice-reveal-button{flex:0 0 46px;width:46px;padding:0}
+.learn-page .practice-answer-actions .practice-reveal-button:hover{background:var(--surface)}
+.learn-page .practice-answer-actions .button:focus-visible{outline:2px solid var(--accent-hover);outline-offset:2px}

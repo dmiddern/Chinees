@@ -173,7 +173,7 @@ function enhancePractice() {
   const answer = card.querySelector(".answer-block");
   const host = card.querySelector(".combined-writing-target");
   if (host) host.append(wrapper);
-  else if (reveal) reveal.before(wrapper);
+  else if (reveal) (reveal.closest(".practice-answer-actions") || reveal).before(wrapper);
   else if (answer) answer.before(wrapper);
   else card.append(wrapper);
 }

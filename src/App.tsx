@@ -1200,17 +1200,24 @@ function Learn({
                   <PinyinToneButtons editing onChoose={editPinyin} />
                 </div>
                 </>}
-                {!combined && <button className="button primary-button" type="submit" disabled={!(needsMeaning ? meaningInput : pinyinInput).trim()}>Controleer antwoord</button>}
               </form>}
               {combined && <>
                 {needsWriting && <div className="combined-writing" onPointerDown={() => pinyinInputRef.current?.blur()}>
                   <strong>汉字</strong>
                   <div className="combined-writing-target" />
                 </div>}
-                <button className="button primary-button" type="submit" form="practice-answer-form"
-                  disabled={Boolean((needsPinyin && !pinyinInput.trim()) || (needsMeaning && !meaningInput.trim()) || (needsWriting && !pending?.writingMistakes))}>Controleer beide antwoorden</button>
               </>}
-              {(!toneOnly || toneParts.length > 0) && <button className="button primary-button reveal-button" onClick={() => { const updated = recordOutcome(false, "revealed"); if (updated) onSessionChange({ ...updated, revealed: true }); }}>Toon het antwoord</button>}
+              {(!toneOnly || toneParts.length > 0) && <div className={"practice-answer-actions" + (needsPinyin || needsMeaning ? " has-check" : "")} role="group" aria-label="Antwoordacties">
+                {(needsPinyin || needsMeaning) && <button className="button primary-button practice-check-button" type="submit" form="practice-answer-form"
+                  disabled={Boolean((needsPinyin && !pinyinInput.trim()) || (needsMeaning && !meaningInput.trim()) || (combined && needsWriting && !pending?.writingMistakes))}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+                  <span>Controleer</span>
+                </button>}
+                <button type="button" className="button reveal-button practice-reveal-button" aria-label="Toon het antwoord" title="Toon het antwoord" onClick={() => { const updated = recordOutcome(false, "revealed"); if (updated) onSessionChange({ ...updated, revealed: true }); }}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  {!(needsPinyin || needsMeaning) && <span>Toon antwoord</span>}
+                </button>
+              </div>}
             </>
           ) : (
             <div className="answer-block">
