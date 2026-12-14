@@ -801,6 +801,17 @@ function PracticeScoreCard({ score, unit = "woorden" }: { score: PracticeScore; 
   </section>;
 }
 
+type AnswerStatus = "correct" | "incorrect" | "unanswered" | "revealed";
+function AnswerStatusItem({ label, status }: {label: string; status: AnswerStatus}) {
+  const description = {correct:"correct", incorrect:"fout", unanswered:"niet ingevuld", revealed:"antwoord getoond"}[status];
+  return <span className={"answer-status-item " + status} aria-label={status === "revealed" ? description : label + ": " + description} title={status === "revealed" ? description : label + ": " + description}>
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {status === "correct" ? <><circle cx="10" cy="10" r="8"/><path d="m6 10 2.7 2.7L14 7.5"/></> : status === "incorrect" ? <><circle cx="10" cy="10" r="8"/><path d="m7 7 6 6m0-6-6 6"/></> : status === "revealed" ? <><path d="M2 10s3-5.5 8-5.5 8 5.5 8 5.5-3 5.5-8 5.5S2 10 2 10Z"/><circle cx="10" cy="10" r="2.3"/></> : <><circle cx="10" cy="10" r="8"/><path d="M6.5 10h7"/></>}
+    </svg>
+    <span>{label}</span>
+  </span>;
+}
+
 function Learn({
   onToneHintsChange,
   onSandhiChange,
@@ -1203,19 +1214,20 @@ function Learn({
             </>
           ) : (
             <div className="answer-block">
-              {(currentResult?.reason === "meaning" || currentResult?.reason === "combined") && needsMeaning && <p role="status">
-                {currentResult.meaningCorrect ? "✓ NL correct" : `✕ NL: ${currentResult.meaning} · verwacht: ${word.meaningNl}`}
-              </p>}
-              {currentResult?.reason === "combined" && needsWriting && <p role="status">
-                {writingIsAccepted(currentResult.writingMistakes || []) ? "✓ 汉字 correct" : "✕ 汉字 fout"}
-              </p>}
-              {currentResult?.reason === "writing" && <p role="status">{currentResult.correct ? "✓ 汉字 correct" : "✕ 汉字 fout"}</p>}
-              {currentResult?.reason === "combined" && needsPinyin && !currentResult.input?.trim() && <p role="status">✕ Pinyin niet ingevuld</p>}
-              {currentResult?.reason !== "revealed" && pinyinCorrect === true && <p className="pinyin-feedback-correct" role="status">{combined ? "✓ Pinyin correct" : "✓ Correct!"}</p>}
-              {feedback && <section className="pinyin-feedback-error" role="status" aria-label="Antwoord verbeteren">
+              {currentResult && <div className="answer-status-row" role="status" aria-label="Antwoordresultaat">
+                {currentResult.reason === "revealed" ? <AnswerStatusItem label="Antwoord getoond" status="revealed"/> : <>
+                  {needsWriting && (currentResult.reason === "combined" || currentResult.reason === "writing") && <AnswerStatusItem label="汉字" status={currentResult.reason === "writing" ? (currentResult.correct ? "correct" : "incorrect") : !currentResult.writingMistakes?.length ? "unanswered" : writingIsAccepted(currentResult.writingMistakes) ? "correct" : "incorrect"}/>}
+                  {(needsPinyin || toneOnly) && (currentResult.reason === "combined" || currentResult.reason === "pinyin" || currentResult.reason === "tone") && <AnswerStatusItem label={toneOnly ? "Tonen" : "Pinyin"} status={pinyinCorrect === true ? "correct" : !currentResult.input?.trim() ? "unanswered" : "incorrect"}/>}
+                  {needsMeaning && (currentResult.reason === "meaning" || currentResult.reason === "combined") && <AnswerStatusItem label="NL" status={currentResult.meaningCorrect ? "correct" : !currentResult.meaning?.trim() ? "unanswered" : "incorrect"}/>}
+                </>}
+              </div>}
+              {(currentResult?.reason === "meaning" || currentResult?.reason === "combined") && needsMeaning && !currentResult.meaningCorrect && <p className="answer-meaning-correction">{currentResult.meaning?.trim() ? <>Jouw antwoord: <b>{currentResult.meaning}</b></> : "Nederlands niet ingevuld"}</p>}
+              {currentResult?.reason === "combined" && needsPinyin && !currentResult.input?.trim() && <p className="answer-meaning-correction">Pinyin niet ingevuld</p>}
+              {currentResult?.reason === "combined" && needsWriting && !currentResult.writingMistakes?.length && <p className="answer-meaning-correction">汉字 niet ingevuld</p>}
+              {feedback && currentResult?.reason !== "revealed" && <section className="pinyin-feedback-error" aria-label="Antwoord verbeteren">
                 <p>Jouw antwoord: <b>{displayPinyinTones(feedbackInput, feedback.expected)}</b></p>
                 <p>Juiste antwoord: <b>{displayPinyinTones(feedback.expected)}</b></p>
-                <ul>{feedback.details.map((detail,index) => <li key={index}>{detail}</li>)}</ul>
+                {feedback.details.length > 0 && <details><summary>Toelichting</summary><ul>{feedback.details.map((detail,index) => <li key={index}>{detail}</li>)}</ul></details>}
               </section>}
               {promptMatches.length > 1 && <details><summary>Geldige opgeslagen antwoorden</summary>{promptMatches.map(candidate => <p key={candidate.id}>{candidate.hanzi} · {candidate.pinyin} · {candidate.meaningNl}</p>)}</details>}
               {session.promptMode === "strokes"
