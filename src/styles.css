@@ -1618,3 +1618,32 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 .daily-complete>.session-mistakes h2{font-size:17px;margin:0}
 .daily-complete>.button{margin:0}
 .sentence-practice-finished .practice-score-card{margin:12px auto 18px}
+
+/* Completion actions: one primary action and a lightweight secondary toolbar. */
+.daily-complete{gap:7px}
+.daily-complete .practice-score-card{margin-bottom:5px}
+.completion-actions,.completion-mistakes{width:100%;max-width:440px;box-sizing:border-box}
+.completion-actions{display:flex;flex-direction:column;gap:8px;margin:0 auto 5px}
+.completion-actions .completion-primary{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;min-height:54px;padding:10px 15px;border-radius:14px;margin:0;text-align:left;font-size:15px;line-height:1.2}
+.completion-primary>svg{width:22px;height:22px;flex:0 0 22px}
+.completion-primary>span:nth-child(2){flex:1}
+.completion-primary small{display:block;font-size:11px;font-weight:500;opacity:.8;margin-top:3px}
+.completion-primary .completion-arrow{font-size:24px;line-height:1;font-weight:400}
+.completion-secondary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.completion-secondary.single-action{grid-template-columns:1fr}
+.completion-secondary button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:62px;padding:8px 3px;border:1px solid var(--border);border-radius:11px;background:transparent;color:var(--primary);font-size:11px;font-weight:650;line-height:1.25;cursor:pointer;min-width:0}
+.completion-secondary button>svg{width:21px;height:21px;flex-shrink:0;color:var(--accent-hover)}
+.completion-secondary button>span{white-space:normal;text-align:center}
+.completion-secondary button:disabled{opacity:.55;cursor:default}
+.completion-secondary.single-action button{flex-direction:row;min-height:44px;font-size:13px;gap:8px}
+.completion-secondary button:focus-visible,.completion-mistakes summary:focus-visible{outline:2px solid var(--accent-hover);outline-offset:2px}
+.completion-mistakes{border:1px solid var(--border);border-radius:13px;background:var(--background);padding:0 12px;text-align:left}
+.completion-mistakes summary{display:flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;list-style:none;font-size:14px;font-weight:650;color:var(--primary)}
+.completion-mistakes summary::-webkit-details-marker{display:none}
+.completion-mistakes summary>span{flex:1}
+.completion-mistakes summary>small{font-size:12px;font-weight:500;color:var(--secondary)}
+.completion-chevron{width:20px;height:20px;color:var(--secondary);transition:transform .15s}
+.completion-mistakes[open] .completion-chevron{transform:rotate(180deg)}
+.completion-mistakes .session-mistake-words{margin:0;padding:0 0 6px}
+.completion-mistakes .session-mistake-words li:last-child{border-bottom:0}
+.completion-note{font-size:13px;margin:4px 0}

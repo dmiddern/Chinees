@@ -972,19 +972,31 @@ function Learn({
         <h1>{session.title || "Resultaat"}</h1>
         <p className="practice-score-directions">{[...new Set(session.queue.map(exercise => directionLabels[exercise.direction]))].join(" · ")}</p>
         <PracticeScoreCard score={score}/>
-        {mistakes.wordIds.length > 0 ? <section className="session-mistakes">
-          <h2>Nog oefenen · {mistakes.wordIds.length} woorden</h2>
+        <div className="completion-actions" role="group" aria-label="Volgende actie">
+          {mistakes.wordIds.length > 0 ? <>
+            <button type="button" className="button primary-button completion-primary" onClick={() => onSessionChange(createLearningSession(`mistakes:${Date.now()}`, mistakes.wordIds, "Nog oefenen", session.direction))}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 6.1M20 4v7h-7"/></svg>
+              <span>Oefen mijn fouten <small>{mistakes.wordIds.length} {mistakes.wordIds.length === 1 ? "woord" : "woorden"}</small></span><span className="completion-arrow" aria-hidden="true">›</span>
+            </button>
+            <div className="completion-secondary">
+              <button type="button" disabled={saved} onClick={() => { onSaveMistakes(session); setMistakesSaved(true); }}><MonoIcon name={saved ? "bookmark-filled" : "bookmark"} size={21}/><span>{saved ? "Bewaard" : "Bewaar fouten"}</span></button>
+              <button type="button" onClick={restart}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 6.1M20 4v7h-7"/></svg><span>Hele lijst opnieuw</span></button>
+              <button type="button" onClick={onExit}><MonoIcon name="learn" size={21}/><span>Terug naar Leren</span></button>
+            </div>
+          </> : <>
+            <button type="button" className="button primary-button completion-primary" onClick={onExit}><MonoIcon name="learn" size={21}/><span>Terug naar Leren</span><span className="completion-arrow" aria-hidden="true">›</span></button>
+            <div className="completion-secondary single-action"><button type="button" onClick={restart}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 6.1M20 4v7h-7"/></svg><span>Hele lijst opnieuw</span></button></div>
+          </>}
+        </div>
+        {mistakes.wordIds.length > 0 ? <details className="completion-mistakes">
+          <summary><span>Nog oefenen</span><small>{mistakes.wordIds.length} {mistakes.wordIds.length === 1 ? "woord" : "woorden"}</small><svg className="completion-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></summary>
           <ul className="session-mistake-words">{mistakes.wordIds.map(id => {
             const word = words.find(word => word.id === id);
             const labels = { meaning: "Betekenis opnieuw oefenen", combined: "Dubbel antwoord opnieuw oefenen", pinyin: "Pinyin fout", tone: "Toon fout", writing: "Tekenfouten", revealed: "Antwoord getoond", skipped: "Overgeslagen" };
             const reasons = [...new Set(mistakes.results.filter(result => result.wordId === id).map(result => labels[result.reason]))];
             return <li key={id}><strong>{word?.hanzi}</strong><span>{word?.pinyin} · {word?.meaningNl}</span><small>{reasons.join(" · ")}</small></li>;
           })}</ul>
-          <button className="button primary-button" onClick={() => onSessionChange(createLearningSession(`mistakes:${Date.now()}`, mistakes.wordIds, "Nog oefenen", session.direction))}>Oefen mijn fouten opnieuw</button>
-          <button className="button secondary-button" disabled={saved} onClick={() => { onSaveMistakes(session); setMistakesSaved(true); }}>{saved ? "Bewaard als lijst" : "Bewaar fouten als lijst"}</button>
-        </section> : <p>{score.unanswered ? "Geen geregistreerde fouten. Er zijn nog onbeantwoorde woorden." : "Geen fouten om opnieuw te oefenen."}</p>}
-        <button className="button primary-button" onClick={restart}>Oefen deze lijst opnieuw</button>
-        <button className="button secondary-button" onClick={onExit}>Terug naar Leren</button>
+        </details> : <p className="completion-note">{score.unanswered ? "Geen geregistreerde fouten. Er zijn nog onbeantwoorde woorden." : "Geen fouten om opnieuw te oefenen."}</p>}
       </div>
     );
   }
