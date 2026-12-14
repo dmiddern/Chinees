@@ -1,4 +1,4 @@
-import { exerciseKey, writingIsAccepted, recordPracticeResult, sessionMistakes, saveLastMistakes, loadLastMistakes, type ResultReason, type PracticeResult } from "./lib/practiceResults";
+import { exerciseKey, writingIsAccepted, recordPracticeResult, sessionScore, sessionMistakes, saveLastMistakes, loadLastMistakes, type PracticeScore, type ResultReason, type PracticeResult } from "./lib/practiceResults";
 import { applyPinyinTone, applyPinyinUmlaut } from "./lib/pinyinInput";
 import TonePinyin from "./components/TonePinyin";
 import { acceptedWordPinyin, baseHanziTones, basePinyin, formLabels, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones, dailyHanziTones } from "./lib/practiceDirections";
@@ -779,6 +779,28 @@ function SandhiSwitch({ enabled, onChange }: { enabled: boolean; onChange: (enab
   return <DisplayToggle label="Uitspraak" enabled={enabled} onChange={onChange} icon="pronunciation"/>;
 }
 
+function PracticeScoreCard({ score, unit = "woorden" }: { score: PracticeScore; unit?: "woorden" | "zinnen" }) {
+  const segments = [
+    { label: "Correct", value: score.correct, kind: "correct" },
+    { label: "Fout", value: score.incorrect, kind: "incorrect" },
+    { label: "Antwoord getoond", value: score.revealed, kind: "revealed" },
+    { label: "Niet beantwoord", value: score.unanswered, kind: "unanswered" },
+  ].filter(item => item.kind === "correct" || item.kind === "incorrect" || item.value > 0);
+  return <section className="practice-score-card" aria-label="Eindscore">
+    <div className="practice-score-heading">
+      <span className="practice-score-caption">Eindscore</span>
+      <strong className="practice-score-percent">{score.percent}%</strong>
+      <span className="practice-score-fraction">{score.correct} / {score.total} {unit} correct</span>
+    </div>
+    <div className="practice-score-bar" role="img" aria-label={score.percent + "% correct"}>
+      {segments.filter(item => item.value > 0).map(item => <span key={item.kind} className={"score-segment " + item.kind} style={{width: (score.total ? item.value / score.total * 100 : 0) + "%"}} />)}
+    </div>
+    <div className="practice-score-counts">
+      {segments.map(item => <div key={item.kind}><span className={"score-dot " + item.kind}/><span>{item.label}</span><strong>{item.value}</strong></div>)}
+    </div>
+  </section>;
+}
+
 function Learn({
   onToneHintsChange,
   onSandhiChange,
@@ -941,17 +963,15 @@ function Learn({
   if (!session?.queue.length) return <EmptyState title="Je daglijst wordt klaargezet" text="Ga even terug naar Vandaag en open de leersessie opnieuw." />;
   const exercise = session.queue[session.index];
   if (!exercise) {
+    const score = sessionScore(session);
     const mistakes = sessionMistakes(session);
     const saved = mistakesSaved || lists.some(list => list.mistakeSessionId === mistakes.id);
     return (
       <div className="page daily-complete">
-        <div className="hero-character">好</div>
-        <p className="eyebrow">Daglijst voltooid</p>
-        <h1>Goed gewerkt</h1>
-        <p>
-          Je hebt {Object.keys(session.results || {}).length} van {session.wordIds.length} woorden uit {session.title || "deze reeks"} geoefend in{" "}
-          {[...new Set(session.queue.map(exercise => directionLabels[exercise.direction]))].join(", ")}.
-        </p>
+        <p className="eyebrow">Oefenlijst voltooid</p>
+        <h1>{session.title || "Resultaat"}</h1>
+        <p className="practice-score-directions">{[...new Set(session.queue.map(exercise => directionLabels[exercise.direction]))].join(" · ")}</p>
+        <PracticeScoreCard score={score}/>
         {mistakes.wordIds.length > 0 ? <section className="session-mistakes">
           <h2>Nog oefenen · {mistakes.wordIds.length} woorden</h2>
           <ul className="session-mistake-words">{mistakes.wordIds.map(id => {
@@ -962,7 +982,7 @@ function Learn({
           })}</ul>
           <button className="button primary-button" onClick={() => onSessionChange(createLearningSession(`mistakes:${Date.now()}`, mistakes.wordIds, "Nog oefenen", session.direction))}>Oefen mijn fouten opnieuw</button>
           <button className="button secondary-button" disabled={saved} onClick={() => { onSaveMistakes(session); setMistakesSaved(true); }}>{saved ? "Bewaard als lijst" : "Bewaar fouten als lijst"}</button>
-        </section> : <p>Geen fouten om opnieuw te oefenen.</p>}
+        </section> : <p>{score.unanswered ? "Geen geregistreerde fouten. Er zijn nog onbeantwoorde woorden." : "Geen fouten om opnieuw te oefenen."}</p>}
         <button className="button primary-button" onClick={restart}>Oefen deze lijst opnieuw</button>
         <button className="button secondary-button" onClick={onExit}>Terug naar Leren</button>
       </div>
@@ -1039,12 +1059,13 @@ function Learn({
 
   function shuffleRemaining() {
     const queue = [...activeSession.queue];
-    const rest = queue.slice(activeSession.index + 1);
+    const positions = queue.map((_, index) => index).filter(index => index > activeSession.index && !activeSession.results?.[index]);
+    const rest = positions.map(index => queue[index]);
     for (let i = rest.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [rest[i], rest[j]] = [rest[j], rest[i]];
     }
-    queue.splice(activeSession.index + 1, rest.length, ...rest);
+    positions.forEach((position, index) => { queue[position] = rest[index]; });
     onSessionChange({ ...activeSession, queue });
     setSettingsOpen(false);
   }
@@ -1525,7 +1546,7 @@ function SentencePractice({ speechRate, dailySets, showSandhi, onSandhiChange }:
           {completed ? (
             <div className="sentence-practice-finished">
               <h2>Oefensessie voltooid</h2>
-              <p><strong>{session.known}</strong> zinnen gekend · <strong>{session.missed}</strong> nog oefenen</p>
+              <PracticeScoreCard unit="zinnen" score={{total:session.queue.length, correct:session.known, incorrect:session.missed, revealed:0, unanswered:Math.max(0,session.queue.length-session.known-session.missed), percent:session.queue.length ? Math.round(session.known/session.queue.length*100) : 0}}/>
               <button type="button" className="button primary-button full-button" onClick={() => setSession(null)}>Nog eens oefenen</button>
             </div>
           ) : current && (

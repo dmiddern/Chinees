@@ -1591,3 +1591,30 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 @media(max-width:360px){.learn-page .flashcard-meta .display-toggle-pill{padding:0;gap:0}.learn-page .flashcard-meta .display-toggle-pill>svg:not(.display-toggle-check){width:19px;height:19px}}
 .tone-spoken-line{font-size:.78em;font-weight:600;color:var(--secondary);line-height:1.35}
 .tone-parenthesis{color:var(--secondary);font-weight:400}
+
+/* Completion summary: compact, readable and based only on this session. */
+.daily-complete{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;min-height:0;padding-top:24px;padding-bottom:24px;overflow:visible}
+.daily-complete>h1{font-size:clamp(23px,6vw,32px);line-height:1.2;margin:0;overflow-wrap:anywhere;max-width:100%}
+.daily-complete>.eyebrow{margin:0}
+.daily-complete .practice-score-directions{margin:0 0 6px;font-size:12px}
+.practice-score-card{width:100%;max-width:440px;box-sizing:border-box;border:1px solid var(--border);border-radius:18px;padding:18px 16px;background:var(--background);color:var(--primary);margin:8px auto 12px}
+.practice-score-heading{display:flex;flex-direction:column;align-items:center;gap:3px}
+.practice-score-caption{font-size:13px;font-weight:650;color:var(--secondary)}
+.practice-score-percent{font-size:clamp(48px,12vw,64px);font-weight:750;line-height:1.1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.practice-score-fraction{font-size:14px;color:var(--secondary);font-variant-numeric:tabular-nums}
+.practice-score-bar{display:flex;width:100%;height:8px;border-radius:20px;overflow:hidden;background:var(--surface);margin:16px 0}
+.score-segment{display:block;height:100%}
+.score-dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:0 0 9px}
+.score-segment.correct,.score-dot.correct{background:#438365}
+.score-segment.incorrect,.score-dot.incorrect{background:#c66c58}
+.score-segment.revealed,.score-dot.revealed{background:#d7a24f}
+.score-segment.unanswered,.score-dot.unanswered{background:var(--secondary)}
+.practice-score-counts{display:grid;grid-template-columns:1fr;gap:8px;text-align:left}
+.practice-score-counts>div{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.4}
+.practice-score-counts>div>span:nth-child(2){flex:1}
+.practice-score-counts strong{font-variant-numeric:tabular-nums}
+.daily-complete>.session-mistakes,.daily-complete>.button{width:100%;max-width:440px;box-sizing:border-box}
+.daily-complete>.session-mistakes{margin:0 0 8px;padding:14px}
+.daily-complete>.session-mistakes h2{font-size:17px;margin:0}
+.daily-complete>.button{margin:0}
+.sentence-practice-finished .practice-score-card{margin:12px auto 18px}

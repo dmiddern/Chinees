@@ -45,3 +45,27 @@ export function loadLastMistakes(): PracticeMistakes | null {
     return value && Array.isArray(value.wordIds) && Array.isArray(value.results) ? value : null;
   } catch { return null; }
 }
+
+export interface PracticeScore {
+  total: number;
+  correct: number;
+  incorrect: number;
+  revealed: number;
+  unanswered: number;
+  percent: number;
+}
+
+/** Count each queued card once, from its recorded result rather than lifetime stats.
+ *  Unanswered cards count in the denominator but not as incorrect attempts. */
+export function sessionScore(session: LearningSession): PracticeScore {
+  let correct = 0, incorrect = 0, revealed = 0, unanswered = 0;
+  session.queue.forEach((exercise, index) => {
+    const result = session.results?.[index];
+    if (!result || result.wordId !== exercise.wordId || result.reason === "skipped") unanswered++;
+    else if (result.reason === "revealed") revealed++;
+    else if (result.correct) correct++;
+    else incorrect++;
+  });
+  const total = session.queue.length;
+  return { total, correct, incorrect, revealed, unanswered, percent: total ? Math.round(correct / total * 100) : 0 };
+}
