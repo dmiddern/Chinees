@@ -2294,7 +2294,7 @@ function SettingsView({
           <ToneHintSwitch enabled={settings.toneHints} onChange={toneHints => onChange({ toneHints })}/>
           <SandhiSwitch enabled={settings.showSandhi} onChange={showSandhi => onChange({ showSandhi })}/>
         </div>
-        <p className="tone-settings-description">Uitspraak toont de natuurlijke uitspraak onder de basistonen. Een ⁰ duidt een neutrale toon aan.</p>
+        <p className="tone-settings-description">Uitspraak toont de natuurlijke uitspraak onder de basistonen. Neutrale lettergrepen krijgen geen toonteken.</p>
       </section>
       <ChatGPTPromptSettings />
       <section className="settings-card">
