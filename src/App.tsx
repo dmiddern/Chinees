@@ -1162,7 +1162,7 @@ function Learn({
               <p className="card-instruction">{directionLabels[exercise.direction]}</p>
               {exercise.direction.startsWith("zh-")
                 ? (session.promptMode === "character" ? <div key={exercise.direction + String(settings.toneHints)} className="prompt-hanzi" data-tone-colors={toneOnly || (needsPinyin && !settings.toneHints) ? "off" : undefined} style={hanziStyle}>{word.hanzi}</div> : <StrokeOrderPreview hanzi={word.hanzi} />)
-                : <div className="prompt-meaning">{exercise.direction.startsWith("pinyin-") ? <TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/> : promptValue(word, exercise.direction)}</div>}
+                : <div className={"prompt-meaning" + (exercise.direction.startsWith("nl-") && (word.meaningNl.length > 42 || word.meaningNl.split(/\s+/).some(part => part.length > 18)) ? " long-prompt" : "")} lang={exercise.direction.startsWith("nl-") ? "nl" : "zh-Latn"}>{exercise.direction.startsWith("pinyin-") ? <TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/> : promptValue(word, exercise.direction)}</div>}
               {toneOnly && <div className="pinyin-answer-form" data-tone-colors="off">
                 {toneParts.length ? <>
                   {toneParts.map((part, index) => <div key={index}>
@@ -1242,7 +1242,7 @@ function Learn({
               <div className="answer-pronunciation">
                 <span className="answer-pinyin"><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></span>
               </div>
-              <div className="answer-meaning">{word.meaningNl}</div>
+              <div className="answer-meaning" lang="nl">{word.meaningNl}</div>
               {showLiteral && <p className="answer-literal">Letterlijk: {literal}</p>}
               <WordActions word={word} speechRate={settings.speechRate} onWrite={() => setAnswerWritingOpen(true)} />
               <WordExampleCard word={word} speechRate={settings.speechRate} compact />
@@ -1582,7 +1582,7 @@ function SentencePractice({ speechRate, dailySets, showSandhi, onSandhiChange }:
           ) : current && (
             <>
               <p className="sentence-practice-question">{session.direction === "zh-nl" ? "Wat betekent deze zin?" : "Hoe zeg je dit in het Chinees?"}</p>
-              <div className={session.direction === "zh-nl" ? "sentence-practice-prompt hanzi" : "sentence-practice-prompt"}>
+              <div className={session.direction === "zh-nl" ? "sentence-practice-prompt hanzi" : "sentence-practice-prompt"} lang={session.direction === "zh-nl" ? "zh" : "nl"}>
                 {session.direction === "zh-nl" ? current.chinese : current.dutch}
               </div>
               {session.direction === "zh-nl" && (
@@ -2431,7 +2431,7 @@ function WordSheet({
         <span className="level-chip">{levelLabel(word.level)}</span>
         <div className="sheet-hanzi" style={hanziStyle}>{word.hanzi}</div>
         <div className="sheet-pinyin"><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></div>
-        <div className="sheet-meaning">{word.meaningNl}</div>
+        <div className="sheet-meaning" lang="nl">{word.meaningNl}</div>
         <div className="literal-meaning sheet-literal"><span>Letterlijk</span>{literalMeaning(word)}</div>
         <p className="word-type">{word.wordType}</p>
         <WordActions word={word} speechRate={speechRate} onWrite={onWrite} />

@@ -1680,3 +1680,26 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 .learn-page .flashcard-scroll .practice-answer-actions.has-check{gap:10px}
 .learn-page .flashcard-scroll .practice-answer-actions.has-check .button{flex:0 0 52px;width:52px;height:46px;min-height:46px;padding:0}
 .learn-page .flashcard-scroll .practice-answer-actions.has-check .button>svg{width:23px;height:23px;flex:0 0 23px}
+
+/* Keep complete prompts readable even for exceptionally long Dutch compounds.
+   Prefer language-aware hyphenation, then allow an emergency wrap on any screen. */
+.learn-page .flashcard-scroll .prompt-meaning{
+  box-sizing:border-box;width:100%;max-width:100%;min-width:0;flex-shrink:0;
+  padding-inline:4px;white-space:normal;overflow-wrap:anywhere;word-break:normal;
+  text-wrap:pretty;line-height:1.25;
+}
+.learn-page .flashcard-scroll .prompt-meaning[lang="nl"]{hyphens:auto;-webkit-hyphens:auto}
+.learn-page .flashcard-scroll .prompt-meaning.long-prompt{font-size:clamp(20px,5.8vw,28px);font-weight:750}
+.learn-page .flashcard-scroll .prompt-meaning .tone-pinyin{min-width:0;max-width:100%;white-space:normal}
+.learn-page .flashcard-scroll .answer-meaning,.word-sheet .sheet-meaning,.sentence-practice-prompt,.sentence-practice-translation{
+  min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;hyphens:auto;-webkit-hyphens:auto;
+}
+.learn-page .flashcard-scroll .answer-pronunciation,.learn-page .flashcard-scroll .answer-pinyin,.word-sheet .sheet-pinyin{
+  min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+}
+.learn-page .flashcard-scroll .prompt-hanzi,.learn-page .flashcard-scroll .answer-hanzi,.word-sheet .sheet-hanzi{
+  min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;flex-shrink:0;
+}
+.learn-page .flashcard-scroll .prompt-hanzi{font-size:clamp(32px,calc(82cqw / var(--characters, 1)),138px)}
+.learn-page .flashcard-scroll .answer-hanzi{font-size:clamp(32px,min(calc(92cqw / var(--characters, 1)),10dvh),90px)}
+@media(max-height:720px){.learn-page .flashcard-scroll .answer-hanzi{font-size:clamp(32px,min(calc(92cqw / var(--characters, 1)),9dvh),72px)}}
