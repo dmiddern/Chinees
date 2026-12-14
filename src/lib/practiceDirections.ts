@@ -1,4 +1,6 @@
 import type { Direction, Skill, Word } from "../types";
+import { wordsData } from "../data/words";
+import { analyzeSandhi, type SandhiForms } from "./sandhiCore.mjs";
 export const formLabels = { nl: "NL", zh: "汉字", pinyin: "拼音" } as const;
 export const directions: Direction[] = ["zh-nl", "nl-zh", "zh-pinyin", "pinyin-zh", "nl-pinyin", "pinyin-nl", "nl-pinyin-zh", "zh-nl-pinyin", "pinyin-nl-zh", "zh-tone"];
 export const directionLabels: Record<Direction, string> = {
@@ -91,7 +93,7 @@ export function matchingPromptWords(word: Word, direction: Direction, stored: Wo
    const spelling = toneExerciseParts(word.pinyin).map(part => part.spelling).join(" ");
    return stored.filter(w => w.hanzi === word.hanzi && pinyinVariants(w.pinyin).some(variant => toneExerciseParts(variant).map(part => part.spelling).join(" ") === spelling));
  }
- const key = (w: Word) => direction.startsWith("pinyin-") ? normalizePinyin(w.pinyin) : promptValue(w,direction).trim().toLocaleLowerCase("nl");
+ const key = (w: Word) => direction.startsWith("pinyin-") ? normalizePinyin(basePinyin(w.hanzi,w.pinyin)) : promptValue(w,direction).trim().toLocaleLowerCase("nl");
  return stored.filter(w => key(w) === key(word));
 }
 export function toneExerciseParts(text: string): { spelling: string; tone: string }[] {
@@ -124,15 +126,23 @@ export function pinyinToneSegments(pinyin: string): { text: string; tone: number
   });
 }
 
-export function dailyHanziTones(hanzi: string, pinyin: string): number[] {
+/** Map the base reading to characters, including punctuation and erhua within sentences. */
+export function baseHanziTones(hanzi: string, pinyin: string): number[] | null {
   const characters = [...hanzi].filter(character => /[\u3400-\u9fff]/u.test(character));
-  const parts = toneExerciseParts(pinyin);
-  const tones = parts.map(part => Number(part.tone));
-  if (characters.length === tones.length) return tones;
-  // 儿 can be a written suffix rather than a separate pronounced syllable.
-  if (characters.length === tones.length + 1 && /[儿兒]/u.test(characters.at(-1) || "") &&
-      parts.at(-1)?.spelling.endsWith("r")) return [...tones, tones.at(-1)!];
-  return characters.map(() => 5);
+  const parts = pronunciationForms(hanzi,pinyin.split("/")[0].trim()).baseParts.filter(part => part.tone >= 1 && part.tone <= 5);
+  const tones: number[] = [];
+  for (const part of parts) {
+    if (tones.length >= characters.length) return null;
+    tones.push(part.tone);
+    const spelling = toneExerciseParts(part.text)[0]?.spelling;
+    if (spelling && spelling !== "er" && spelling.endsWith("r") && /[儿兒]/u.test(characters[tones.length] || "")) {
+      tones.push(part.tone);
+    }
+  }
+  return tones.length === characters.length ? tones : null;
+}
+export function dailyHanziTones(hanzi: string, pinyin: string): number[] {
+  return baseHanziTones(hanzi,pinyin) ?? [...hanzi].filter(character => /[\u3400-\u9fff]/u.test(character)).map(() => 5);
 }
 
 export function toneExerciseAnswer(parts: ReturnType<typeof toneExerciseParts>, selected: string): string {
@@ -146,7 +156,7 @@ function pinyinVariants(text: string): string[] {
 
 export function checkPinyinAnswer(input: string, word: Word, direction: Direction, stored: Word[]): boolean {
  const answer = normalizePinyin(input);
- return !!answer && matchingPromptWords(word,direction,stored).some(w => pinyinVariants(w.pinyin).some(variant => normalizePinyin(variant) === answer));
+ return !!answer && matchingPromptWords(word,direction,stored).some(w => acceptedWordPinyin(w).some(variant => normalizePinyin(variant) === answer));
 }
 
 export function pinyinFeedback(input: string, expected: string[]): { expected: string; details: string[] } {
@@ -171,4 +181,79 @@ export function pinyinFeedback(input: string, expected: string[]): { expected: s
     if (actual.tone !== part.tone) details.push(`Lettergreep ${index + 1} (${part.spelling}): ${toneName(actual.tone)} → ${toneName(part.tone)}.`);
   });
   return { expected: best.text, details };
+}
+
+/** Basistonen and natural pronunciation are separate layers. Original data is retained. */
+const neutralOverrides: Record<string, number> = {
+  "上:shang":4,"下:xia":4,"爸:ba":4,"妈:ma":1,"哥:ge":1,"姐:jie":3,"弟:di":4,"妹:mei":4,
+  "爷:ye":2,"奶:nai":3,"友:you":3,"候:hou":4,"子:zi":3,"个:ge":4,"東:dong":1,"西:xi":1,
+  "服:fu":2,"息:xi":1,"欢:huan":1,"意:yi":4,"思:si":1,"白:bai":2,"气:qi":4,"生:sheng":1,
+  "头:tou":2,"边:bian":1,"面:mian":4,"里:li":3,"巴:ba":1,"嘴:zui":3,"亮:liang":4,
+  "净:jing":4,"楚:chu":3,"福:fu":2,"宜:yi":2,"实:shi":2,"识:shi":2,"道:dao":4,
+  "谢:xie":4,"玩:wan":2,"害:hai":4,"烦:fan":2,"么:me":5,"們:men":5,"们:men":5,
+};
+let neutralIndex: Map<string, Set<number>> | undefined;
+function neutralBase(char: string, spelling: string): number {
+  // Grammatical particles are neutral in their own right; do not assign an unrelated reading.
+  if ("的地得了吗呢吧啊呀嘛么麼着著过過们們罢罷啦喽囉".includes(char)) return 5;
+  const key = char + ":" + spelling;
+  if (neutralOverrides[key]) return neutralOverrides[key];
+  if (!neutralIndex) {
+    neutralIndex = new Map();
+    for (const word of wordsData) {
+      if ([...word.hanzi].length !== 1) continue;
+      for (const variant of word.pinyin.split("/")) {
+        const parts = toneExerciseParts(variant);
+        if (parts.length !== 1 || parts[0].tone === "5") continue;
+        const k = word.hanzi + ":" + parts[0].spelling;
+        const options = neutralIndex.get(k) || new Set<number>();
+        options.add(Number(parts[0].tone)); neutralIndex.set(k, options);
+      }
+    }
+  }
+  const options = neutralIndex.get(key);
+  return options?.size === 1 ? [...options][0] : 5;
+}
+function parseSandhiChunk(chunk: string) {
+  const segments = pinyinToneSegments(chunk);
+  const parts = segments.map(segment => {
+    const parsed = toneExerciseParts(segment.text);
+    return parsed.length === 1 ? { ...segment, spelling: parsed[0].spelling, tone: Number(parsed[0].tone) } : null;
+  });
+  return parts.every(p => p !== null) ? parts.filter((p): p is NonNullable<typeof p> => p !== null) : [];
+}
+function formatSandhiPart(original: string, spelling: string, tone: number): string {
+  const parsed = toneExerciseParts(original);
+  if (parsed.length === 1 && Number(parsed[0].tone) === tone && !/[0-5]/.test(original)) return original;
+  const marked = displayPinyinTones(spelling + tone);
+  return original[0] === original[0]?.toUpperCase() ? marked[0]?.toUpperCase() + marked.slice(1) : marked;
+}
+const sandhiCache = new Map<string, SandhiForms>();
+export function pronunciationForms(hanzi: string, pinyin: string): SandhiForms {
+  const key = hanzi + "\u0000" + pinyin;
+  const cached = sandhiCache.get(key);
+  if (cached) return cached;
+  const variants = pinyin.split(/(\s*\/\s*)/);
+  const analyzed = variants.map((variant, index): SandhiForms => {
+    const analysis = index % 2 === 0 ? analyzeSandhi(hanzi, variant, parseSandhiChunk, formatSandhiPart, neutralBase) : null;
+    if (analysis) return analysis;
+    const parts = [{text: variant, tone: 0, changed: false}];
+    return {base:variant, spoken:variant, baseParts:parts, spokenParts:parts, changed:false, neutral:false, complex:false, unknownNeutral:false};
+  });
+  const result = {
+    base: analyzed.map(a=>a.base).join(""), spoken: analyzed.map(a=>a.spoken).join(""),
+    baseParts: analyzed.flatMap(a=>a.baseParts), spokenParts: analyzed.flatMap(a=>a.spokenParts),
+    changed: analyzed.some(a=>a.changed), neutral: analyzed.some(a=>a.neutral),
+    complex: analyzed.some(a=>a.complex), unknownNeutral: analyzed.some(a=>a.unknownNeutral),
+  };
+  if (sandhiCache.size > 20000) sandhiCache.clear();
+  sandhiCache.set(key,result);
+  return result;
+}
+export function basePinyin(hanzi: string, pinyin: string): string { return pronunciationForms(hanzi,pinyin).base; }
+export function acceptedWordPinyin(word: Word): string[] {
+  return [...new Set(pinyinVariants(word.pinyin).flatMap(variant => {
+    const forms = pronunciationForms(word.hanzi, variant);
+    return [variant, forms.base, forms.spoken];
+  }))];
 }

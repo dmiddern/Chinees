@@ -1,3 +1,4 @@
+import TonePinyin from "./TonePinyin";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CustomWordList } from "../lib/customLists";
 import { loadCustomLists, saveCustomLists } from "../lib/customLists";
@@ -231,14 +232,14 @@ export default function ListManager({
         <label className="search-box compact-list-search"><span aria-hidden="true">＋</span><input aria-label="Zoek een woord om toe te voegen" value={query} onChange={event => setQuery(event.target.value)} placeholder="Zoek een woord om toe te voegen" /></label>
         {query && <div className="list-search-results">{results.map(word => {
           const added = selected.wordIds.includes(word.id);
-          return <button key={word.id} aria-pressed={added} onClick={() => onToggleWord(selected.id, word.id)}><strong>{word.hanzi}</strong><span>{word.pinyin}</span><small>{word.meaningNl}</small><b aria-hidden="true">{added ? "✓" : "＋"}</b></button>;
+          return <button key={word.id} aria-pressed={added} onClick={() => onToggleWord(selected.id, word.id)}><strong>{word.hanzi}</strong><span><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></span><small>{word.meaningNl}</small><b aria-hidden="true">{added ? "✓" : "＋"}</b></button>;
         })}{!results.length && <p>Geen woorden gevonden. Je kunt nieuwe woorden importeren.</p>}</div>}
       </section>}
 
       {selectedWords.length > 0 ? <>
         <label className="search-box compact-list-search"><span aria-hidden="true">⌕</span><input aria-label="Zoek binnen deze lijst" value={filter} onChange={event => { setFilter(event.target.value); setVisibleCount(100); }} placeholder={`Zoek in ${selected.name}`} /></label>
         <p className="list-results-count" role="status">{filteredWords.length.toLocaleString("nl-BE")} {filteredWords.length === 1 ? "woord" : "woorden"}{filter && " gevonden"}</p>
-        <div className={`list-word-rows${editable ? "" : " list-word-rows-fixed"}`}>{filteredWords.slice(0, visibleCount).map(word => <div key={word.id}><strong>{word.hanzi}</strong><span>{word.pinyin}</span><small>{word.meaningNl}</small>{editable && <button onClick={() => onToggleWord(selected.id, word.id)} aria-label={`Verwijder ${word.hanzi} uit de lijst`} title="Uit lijst verwijderen">×</button>}</div>)}</div>
+        <div className={`list-word-rows${editable ? "" : " list-word-rows-fixed"}`}>{filteredWords.slice(0, visibleCount).map(word => <div key={word.id}><strong>{word.hanzi}</strong><span><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></span><small>{word.meaningNl}</small>{editable && <button onClick={() => onToggleWord(selected.id, word.id)} aria-label={`Verwijder ${word.hanzi} uit de lijst`} title="Uit lijst verwijderen">×</button>}</div>)}</div>
         {!filteredWords.length && <p className="list-empty-message">Geen woorden gevonden. Probeer een andere zoekterm.</p>}
         {filteredWords.length > visibleCount && <button className="button list-load-more" onClick={() => setVisibleCount(count => count + 100)}>Meer woorden tonen <span>({Math.min(visibleCount, filteredWords.length)} van {filteredWords.length.toLocaleString("nl-BE")})</span></button>}
       </> : <p className="list-empty-message">Deze lijst is nog leeg.{isOwn ? " Zoek hierboven een woord of importeer je woordenlijst." : ""}</p>}

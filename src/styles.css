@@ -1539,3 +1539,21 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 .prompt-test-link { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; color: var(--primary); }
 .prompt-test-link[aria-disabled="true"] { opacity: .5; cursor: default; }
 .prompt-settings-content .prompt-storage-note { margin: 10px 0 0; font-size: 11px; }
+
+/* Base tones remain the primary visual reference. The second line never
+   replaces the source reading or leaks an answer before it is revealed. */
+.tone-pinyin{display:inline-flex;flex-direction:column;gap:.12em;max-width:100%;vertical-align:middle;line-height:1.35}
+.tone-base-line,.tone-spoken-line{display:block;overflow-wrap:anywhere}
+.tone-spoken-line{font-size:.87em;font-weight:600}
+.tone-label{font-size:.68em;font-weight:500;color:var(--secondary);white-space:normal}
+.tone-detail.tone-label{display:none}
+.tone-detail.tone-spoken-line{display:none}
+:root[data-sandhi="on"] .tone-detail.tone-label{display:inline}
+:root[data-sandhi="on"] .tone-detail.tone-spoken-line{display:block}
+:root[data-sandhi="on"] .tone-detail.tone-uncertainty{display:block;font-size:.68em;line-height:1.3}
+.tone-shifted{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:.18em}
+.neutral-tone-mark{font-size:.68em;color:var(--secondary);margin-left:.06em}
+.tone-neutral-note{font-size:.72em}
+.sandhi-switch{font-size:.8rem;margin:.25rem 0 .45rem}
+.flashcard-scroll>.sandhi-switch{align-self:center;justify-content:center}
+.tone-settings-description{font-size:.85rem;color:var(--secondary)}

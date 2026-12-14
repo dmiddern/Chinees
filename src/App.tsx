@@ -1,6 +1,7 @@
 import { exerciseKey, writingIsAccepted, recordPracticeResult, sessionMistakes, saveLastMistakes, loadLastMistakes, type ResultReason, type PracticeResult } from "./lib/practiceResults";
 import { applyPinyinTone, applyPinyinUmlaut } from "./lib/pinyinInput";
-import { formLabels, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones, pinyinToneSegments, dailyHanziTones } from "./lib/practiceDirections";
+import TonePinyin from "./components/TonePinyin";
+import { acceptedWordPinyin, baseHanziTones, basePinyin, formLabels, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones, dailyHanziTones } from "./lib/practiceDirections";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_WORD_PROMPT, loadWordPromptTemplate, saveWordPromptTemplate, wordExplanationPrompt, wordExplanationUrl } from "./lib/chatgptWord";
 import { createPortal, flushSync } from "react-dom";
@@ -25,6 +26,7 @@ type Tab = "home" | "learn" | "guide" | "words" | "lists" | "write" | "sentences
 
 interface Settings {
   toneHints: boolean;
+  showSandhi: boolean;
   dailyGoal: number;
   levels: HskLevel[];
   direction: Direction;
@@ -55,6 +57,7 @@ function literalMeaning(word: Word) {
 }
 const defaultSettings: Settings = {
   toneHints: false,
+  showSandhi: true,
   dailyGoal: DEFAULT_DAILY_GOAL,
   levels: [1],
   direction: "zh-nl",
@@ -122,6 +125,7 @@ function App() {
   useEffect(() => {
     saveSettings(settings);
     document.documentElement.dataset.toneHints = settings.toneHints ? "on" : "off";
+    document.documentElement.dataset.sandhi = settings.showSandhi ? "on" : "off";
   }, [settings]);
   useEffect(() => saveDailySets(dailySets), [dailySets]);
   useEffect(() => saveArticleProgress(articleProgress), [articleProgress]);
@@ -318,6 +322,7 @@ function App() {
         {tab === "learn" && (
           <Learn
             onToneHintsChange={toneHints => updateSettings({ toneHints })}
+            onSandhiChange={showSandhi => updateSettings({ showSandhi })}
             onSaveMistakes={(completed) => setCustomLists(current => saveMistakesAsList(current, sessionMistakes(completed)))}
             progress={progress}
             session={learningSession}
@@ -346,7 +351,7 @@ function App() {
             onExit={() => setTab("home")}
           />
         )}
-        {tab === "sentences" && <SentencePractice speechRate={settings.speechRate} dailySets={dailySets} />}
+        {tab === "sentences" && <SentencePractice speechRate={settings.speechRate} dailySets={dailySets} showSandhi={settings.showSandhi} onSandhiChange={showSandhi => updateSettings({ showSandhi })} />}
         {tab === "guide" && (
           <ArticleGuide
             progress={articleProgress}
@@ -760,8 +765,13 @@ function ToneHintSwitch({ enabled, onChange }: { enabled: boolean; onChange: (en
   </label>;
 }
 
+function SandhiSwitch({ enabled, onChange }: { enabled: boolean; onChange: (enabled: boolean) => void }) {
+  return <label className="tone-hint-setting sandhi-switch"><strong>Sandhi &amp; neutrale toon</strong><input type="checkbox" role="switch" checked={enabled} onChange={event => onChange(event.target.checked)} /></label>;
+}
+
 function Learn({
   onToneHintsChange,
+  onSandhiChange,
   onSaveMistakes,
   progress,
   session,
@@ -773,6 +783,7 @@ function Learn({
   onExit,
 }: {
   onToneHintsChange: (enabled: boolean) => void;
+  onSandhiChange: (enabled: boolean) => void;
   onSaveMistakes: (session: LearningSession) => void;
   progress: ProgressMap;
   session: LearningSession | null;
@@ -1034,12 +1045,12 @@ function Learn({
 
   const hanziStyle = { "--characters": Math.max([...word.hanzi].length, 1) } as React.CSSProperties;
   const promptMatches = matchingPromptWords(word, exercise.direction, words);
-  const toneParts = toneOnly ? toneExerciseParts(word.pinyin) : [];
+  const toneParts = toneOnly ? toneExerciseParts(basePinyin(word.hanzi,word.pinyin)) : [];
   // Ignore older drafts whose syllable count was produced by the previous parser.
   const toneDraft = pending?.input.length === toneParts.length ? pending.input : "";
   const toneSelection = toneParts.map((_, index) => toneDraft[index] || "0").join("");
   const feedbackInput = currentResult?.input ?? pinyinInput;
-  const feedback = currentResult?.reason !== "revealed" && pinyinCorrect === false ? pinyinFeedback(feedbackInput, promptMatches.map(candidate => candidate.pinyin)) : null;
+  const feedback = currentResult?.reason !== "revealed" && pinyinCorrect === false ? pinyinFeedback(feedbackInput, promptMatches.flatMap(acceptedWordPinyin)) : null;
   const literal = literalMeaning(word);
   const showLiteral = [...word.hanzi].length > 1 &&
     literal.trim().toLocaleLowerCase("nl-BE") !== word.meaningNl.trim().toLocaleLowerCase("nl-BE");
@@ -1081,6 +1092,7 @@ function Learn({
           <span className="flashcard-hsk-tag">{levelLabel(word.level, word.custom)}</span>
         </div>
         <div className="flashcard-scroll">
+          <SandhiSwitch enabled={settings.showSandhi} onChange={onSandhiChange} />
           {(session.revealed || (!toneOnly && exercise.direction.startsWith("zh-"))) && (
             <div className="prompt-mode-toggle" aria-label="Weergave van het Chinese woord">
               <button type="button" className={session.promptMode === "character" ? "active" : ""}
@@ -1094,7 +1106,7 @@ function Learn({
               <p className="card-instruction">{directionLabels[exercise.direction]}</p>
               {exercise.direction.startsWith("zh-")
                 ? (session.promptMode === "character" ? <div key={exercise.direction + String(settings.toneHints)} className="prompt-hanzi" data-tone-colors={toneOnly || (needsPinyin && !settings.toneHints) ? "off" : undefined} style={hanziStyle}>{word.hanzi}</div> : <StrokeOrderPreview hanzi={word.hanzi} />)
-                : <div className="prompt-meaning">{promptValue(word, exercise.direction)}</div>}
+                : <div className="prompt-meaning">{exercise.direction.startsWith("pinyin-") ? <TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/> : promptValue(word, exercise.direction)}</div>}
               {toneOnly && <div className="pinyin-answer-form" data-tone-colors="off">
                 {toneParts.length ? <>
                   {toneParts.map((part, index) => <div key={index}>
@@ -1165,7 +1177,7 @@ function Learn({
                 ? <StrokeOrderPreview hanzi={word.hanzi} />
                 : <div className="answer-hanzi" style={hanziStyle}>{word.hanzi}</div>}
               <div className="answer-pronunciation">
-                <span className="answer-pinyin">{word.pinyin}</span>
+                <span className="answer-pinyin"><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></span>
               </div>
               <div className="answer-meaning">{word.meaningNl}</div>
               {showLiteral && <p className="answer-literal">Letterlijk: {literal}</p>}
@@ -1402,7 +1414,7 @@ function restoreSentencePractice(): SentencePracticeState | null {
   }
 }
 
-function SentencePractice({ speechRate, dailySets }: { speechRate: number; dailySets: DailySetMap }) {
+function SentencePractice({ speechRate, dailySets, showSandhi, onSandhiChange }: { speechRate: number; dailySets: DailySetMap; showSandhi: boolean; onSandhiChange: (enabled: boolean) => void }) {
   const [direction, setDirection] = useState<Direction>("zh-nl");
   const [count, setCount] = useState("10");
   const [level, setLevel] = useState<HskLevel | "all">("all");
@@ -1505,6 +1517,7 @@ function SentencePractice({ speechRate, dailySets }: { speechRate: number; daily
             </div>
           ) : current && (
             <>
+              <SandhiSwitch enabled={showSandhi} onChange={onSandhiChange}/>
               <p className="sentence-practice-question">{session.direction === "zh-nl" ? "Wat betekent deze zin?" : "Hoe zeg je dit in het Chinees?"}</p>
               <div className={session.direction === "zh-nl" ? "sentence-practice-prompt hanzi" : "sentence-practice-prompt"}>
                 {session.direction === "zh-nl" ? current.chinese : current.dutch}
@@ -1521,14 +1534,14 @@ function SentencePractice({ speechRate, dailySets }: { speechRate: number; daily
                   <div className="sentence-practice-answer-chinese" lang="zh">
                     {[...current.chinese].map((char, index) => /[\u3400-\u9fff]/.test(char)
                       ? <button type="button" key={index} className="examples-character"
-                          onClick={() => setWritingCharacter(char)} aria-label={`Bekijk schrijfvolgorde van ${char}`}>{char}</button>
+                          onClick={() => setWritingCharacter(char)} aria-label={`Bekijk schrijfvolgorde van ${char}`} style={{color:(() => { const tone = baseHanziTones(current.chinese,current.pinyin)?.[[...current.chinese.slice(0,index)].filter(c => /[\u3400-\u9fff]/.test(c)).length]; return tone && tone < 5 ? "var(--tone-" + tone + ")" : undefined; })()}}>{char}</button>
                       : <span key={index}>{char}</span>)}
                     <button className="sentence-practice-inline-audio" type="button"
                       onClick={() => speakMandarin(current.chinese, speechRate)} aria-label="Beluister de zin">
                       <MonoIcon name="speaker" size={20} />
                     </button>
                   </div>
-                  <p className="sentence-practice-pinyin">{current.pinyin}</p>
+                  <p className="sentence-practice-pinyin"><TonePinyin hanzi={current.chinese} pinyin={current.pinyin}/></p>
                   <p className="sentence-practice-translation">{current.dutch}</p>
                   <button type="button" className="sentence-practice-details-toggle"
                     aria-expanded={showDetails} onClick={() => setShowDetails(!showDetails)}>
@@ -1592,7 +1605,7 @@ function WordExampleCard({ word, speechRate, compact = false }: { word: Word; sp
           <section className="examples-modal" role="dialog" aria-modal="true"
             aria-label={`Voorbeelden voor ${word.hanzi}`} onClick={(event) => event.stopPropagation()}>
             <header className="examples-modal-header">
-              <div><h2>Voorbeelden · {word.hanzi}</h2><span>{word.pinyin} · {word.meaningNl}</span></div>
+              <div><h2>Voorbeelden · {word.hanzi}</h2><span><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/> · {word.meaningNl}</span></div>
               <button type="button" onClick={() => { setWritingCharacter(null); setOpen(false); }} aria-label="Sluiten">×</button>
             </header>
             <div className="examples-modal-body">
@@ -1604,13 +1617,13 @@ function WordExampleCard({ word, speechRate, compact = false }: { word: Word; sp
                       {[...example.chinese].map((char, i) => /[\u3400-\u9fff]/.test(char)
                         ? <button type="button" className="examples-character" key={i}
                             onClick={() => setWritingCharacter(char)} aria-label={`Bekijk schrijfvolgorde van ${char}`}
-                            style={{ color: (() => { const tone = example.toneNumbers?.[[...example.chinese.slice(0, i)].filter((c) => /[\u3400-\u9fff]/.test(c)).length]; return tone && tone < 5 ? `var(--tone-${tone})` : undefined; })() }}>{char}</button>
+                            style={{ color: (() => { const tone = baseHanziTones(example.chinese,example.pinyin)?.[[...example.chinese.slice(0, i)].filter((c) => /[\u3400-\u9fff]/.test(c)).length] || example.toneNumbers?.[[...example.chinese.slice(0, i)].filter((c) => /[\u3400-\u9fff]/.test(c)).length]; return tone && tone < 5 ? `var(--tone-${tone})` : undefined; })() }}>{char}</button>
                         : <span key={i}>{char}</span>)}
                     </div>
                     <button type="button" className="examples-modal-speaker" onClick={() => speakMandarin(example.chinese, speechRate)}
                       aria-label="Luister naar deze voorbeeldzin"><MonoIcon name="speaker" size={21}/></button>
                   </div>
-                  <p className="examples-modal-pinyin">{example.pinyin}</p>
+                  <p className="examples-modal-pinyin"><TonePinyin hanzi={example.chinese} pinyin={example.pinyin}/></p>
                   <p className="examples-modal-translation">{example.dutch}</p>
                   {example.gloss && <p className="examples-modal-gloss">{example.gloss}</p>}
                   {example.grammar && <div className="examples-modal-grammar"><strong>Grammatica en gebruik</strong><p>{example.grammar}</p></div>}
@@ -2115,7 +2128,7 @@ function WordList({
               <button className="word-main" type="button" onClick={() => onSelect(word)}>
                 <span className="word-hanzi">{word.hanzi}</span>
                 <span className="word-info">
-                  <strong>{word.pinyin}{word.custom ? <span className="custom-word-mark" title="Eigen woord"> ⊕</span> : null}</strong>
+                  <strong><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/>{word.custom ? <span className="custom-word-mark" title="Eigen woord"> ⊕</span> : null}</strong>
                   <small>{word.meaningNl}</small>
                   {showLiteral && <small className="literal-preview">Letterlijk: {literal}</small>}
                 </span>
@@ -2266,6 +2279,8 @@ function SettingsView({
       <div className="page-title-row"><div><p className="eyebrow">Persoonlijk</p><h1>Instellingen</h1></div></div>
       <section className="settings-card"><h2>Weergave</h2><div className="appearance-choices"><button type="button" className={theme === "light" ? "active" : ""} onClick={() => onThemeChange("light")}>Licht</button><button type="button" className={theme === "dark" ? "active" : ""} onClick={() => onThemeChange("dark")}>Donker</button></div>
         <ToneHintSwitch enabled={settings.toneHints} onChange={toneHints => onChange({ toneHints })} />
+        <SandhiSwitch enabled={settings.showSandhi} onChange={showSandhi => onChange({ showSandhi })}/>
+        <p className="tone-settings-description">Basistonen blijven altijd zichtbaar. Uitspraak toont gewijzigde tonen en een 0 bij toonverlies.</p>
       </section>
       <ChatGPTPromptSettings />
       <section className="settings-card">
@@ -2350,7 +2365,7 @@ function WordSheet({
         <button className="sheet-close" onClick={onClose} aria-label="Sluiten">×</button>
         <span className="level-chip">{levelLabel(word.level)}</span>
         <div className="sheet-hanzi" style={hanziStyle}>{word.hanzi}</div>
-        <div className="sheet-pinyin">{word.pinyin}</div>
+        <div className="sheet-pinyin"><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></div>
         <div className="sheet-meaning">{word.meaningNl}</div>
         <div className="literal-meaning sheet-literal"><span>Letterlijk</span>{literalMeaning(word)}</div>
         <p className="word-type">{word.wordType}</p>
@@ -2463,7 +2478,7 @@ function DailySetSheet({
               <strong data-tone-colors="off">{[...word.hanzi].map((character, i) =>
                 <span key={i} style={toneStyle(/[\u3400-\u9fff]/u.test(character) ? tones[characterIndex++] : 5)}>{character}</span>
               )}</strong>
-              <span><b>{pinyinToneSegments(word.pinyin).map((part, i) => <span key={i} style={toneStyle(part.tone)}>{part.text}</span>)}</b><small>{word.meaningNl}</small></span>
+              <span><b><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></b><small>{word.meaningNl}</small></span>
               <span aria-hidden="true">›</span>
             </button><ChatGPTWordLink word={word} /></div>;
           })}

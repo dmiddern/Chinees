@@ -1,3 +1,4 @@
+import { basePinyin } from "./practiceDirections";
 import { wordsData } from "../data/words";
 import { loadCustomWords } from "./customWords";
 import type { Word } from "../types";
@@ -112,6 +113,7 @@ function resetOldToneStyling(element: HTMLElement) {
 
 function paint(element: HTMLElement | null, hanzi: string, pinyin: string) {
   if (!element || element.closest('[data-tone-colors="off"]') || !PURE_HANZI.test(hanzi)) return;
+  pinyin = basePinyin(hanzi,pinyin);
   const tones = tonesFor(hanzi, pinyin);
   if (!tones) return;
 
@@ -163,7 +165,7 @@ function paint(element: HTMLElement | null, hanzi: string, pinyin: string) {
 function pinyinFromRow(row: HTMLElement) {
   const strong = row.querySelector<HTMLElement>(".word-info strong");
   if (!strong) return "";
-  return (strong.childNodes[0]?.textContent || strong.textContent || "")
+  return (strong.querySelector<HTMLElement>("[data-base-pinyin]")?.dataset.basePinyin || strong.childNodes[0]?.textContent || strong.textContent || "")
     .replace("⊕", "")
     .trim();
 }
@@ -182,7 +184,7 @@ function paintWordSheet() {
     const hanziElement = sheet.querySelector<HTMLElement>(".sheet-hanzi");
     const pinyinElement = sheet.querySelector<HTMLElement>(".sheet-pinyin");
     const hanzi = hanziElement?.textContent?.trim() || "";
-    const pinyin = pinyinElement?.textContent?.trim() || "";
+    const pinyin = pinyinElement?.querySelector<HTMLElement>("[data-base-pinyin]")?.dataset.basePinyin || pinyinElement?.textContent?.trim() || "";
     if (hanzi && pinyin) paint(hanziElement, hanzi, pinyin);
   });
 }
@@ -194,7 +196,8 @@ function paintLearning(words: Word[]) {
     const hanzi = element.textContent?.trim() || "";
     if (!hanzi || !PURE_HANZI.test(hanzi)) return;
 
-    const visiblePinyin = element.closest(".answer-block")?.querySelector<HTMLElement>(".answer-pinyin")?.textContent?.trim() || "";
+    const answerPinyin = element.closest(".answer-block")?.querySelector<HTMLElement>(".answer-pinyin");
+    const visiblePinyin = answerPinyin?.querySelector<HTMLElement>("[data-base-pinyin]")?.dataset.basePinyin || answerPinyin?.textContent?.trim() || "";
     if (visiblePinyin) {
       paint(element, hanzi, visiblePinyin);
       return;
@@ -239,7 +242,7 @@ function paintListManager(words: Word[]) {
     const hanziElement = row.querySelector<HTMLElement>("strong");
     const pinyinElement = row.querySelector<HTMLElement>("span");
     const hanzi = hanziElement?.textContent?.trim() || "";
-    const pinyin = pinyinElement?.textContent?.trim() || "";
+    const pinyin = pinyinElement?.dataset.basePinyin || pinyinElement?.querySelector<HTMLElement>("[data-base-pinyin]")?.dataset.basePinyin || pinyinElement?.textContent?.trim() || "";
     if (hanzi && pinyin) paint(hanziElement, hanzi, pinyin);
   });
 }
@@ -249,7 +252,7 @@ function paintWriting() {
     const hanziElement = heading.querySelector<HTMLElement>(":scope > div > strong");
     const pinyinElement = heading.querySelector<HTMLElement>(":scope > div > span");
     const hanzi = hanziElement?.textContent?.trim() || "";
-    const pinyin = pinyinElement?.textContent?.trim() || "";
+    const pinyin = pinyinElement?.dataset.basePinyin || pinyinElement?.querySelector<HTMLElement>("[data-base-pinyin]")?.dataset.basePinyin || pinyinElement?.textContent?.trim() || "";
     if (hanzi && pinyin) paint(hanziElement, hanzi, pinyin);
   });
 
