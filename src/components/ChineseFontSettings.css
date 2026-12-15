@@ -1,5 +1,5 @@
 /* Only the Chinese reading surfaces change, not the Dutch interface or pinyin. */
-:root[data-chinese-font]:not([data-chinese-font="default"]) :is(
+:root[data-chinese-font] :is(
   .brand-mark, .hero-character, .guide-character, .daily-word-preview,
   .article-tile-hanzi, .article-title-character, .article-example strong,
   .article-dialogue strong, .related-word-grid strong, .examples-character,
