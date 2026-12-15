@@ -29,6 +29,7 @@ export function makeDirection(sources: PromptForm[], answers: AnswerForm[]): Dir
   // Retain legacy keys when the exercise is semantically identical.
   const legacy = legacyDirections.find(direction => {
     const parts = directionParts(direction);
+    if (parts.answers.includes("pinyin")) return false; // New spelling and tone scores are tracked separately.
     return parts.sources.length === given.length && given.every(form => parts.sources.includes(form))
       && parts.answers.length === expected.length && expected.every(form => parts.answers.includes(form));
   });

@@ -198,3 +198,19 @@ assert.deepEqual(dailyHanziTones('超市','chāoshì'), [1,4]);
 assert.deepEqual(dailyHanziTones('好玩儿','hǎowánr'), [3,2,2]);
 assert.deepEqual(dailyHanziTones('女儿','nǚér'), [3,2]);
 console.log('Daily list tone colours preserve spelling and match individual syllables.');
+
+// Configurable prompts and independent spelling/tone answers.
+const {makeDirection, directionParts, availableAnswers, checkSpelling, checkTones, isDirection} = await import('../src/lib/practiceDirections.ts');
+const listening = makeDirection(['audio'], ['pinyin','zh','nl','tone']);
+assert.ok(isDirection(listening));
+assert.deepEqual(directionParts(listening), {sources:['audio'], answers:['pinyin','zh','nl','tone']});
+assert.deepEqual(availableAnswers(['audio','pinyin']), ['zh','nl','tone']);
+assert.equal(makeDirection(['zh','pinyin'], ['tone']), 'zh-tone');
+assert.equal(makeDirection(['nl'], ['nl']), null);
+assert.equal(checkSpelling('shi',word),true);
+assert.equal(checkSpelling('shi2',word),true);
+assert.equal(checkTones('shi2',word,true),false);
+assert.equal(checkTones('shi4',word,true),true);
+assert.equal(checkTones('4',word,false),true);
+assert.equal(checkTones('0',word,false),false);
+console.log('Configurable audio, source/answer combinations and tone/spelling grading passed.');

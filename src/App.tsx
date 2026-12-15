@@ -914,7 +914,7 @@ function Learn({
     if (flexible && promptWord) {
       const grading = (candidate: Word) => ({
         spelling: !needsPinyin || checkSpelling(pinyinInput, candidate),
-        tone: !needsTone || checkTones(needsPinyin ? pinyinInput : toneInput, candidate, needsPinyin),
+        tone: !needsTone || (checkTones(needsPinyin ? pinyinInput : toneInput, candidate, needsPinyin) && (!needsPinyin || !checkSpelling(pinyinInput, candidate) || checkPinyinAnswer(pinyinInput, candidate, exercise.direction, [candidate]))),
         meaning: !needsMeaning || checkMeaning(meaningInput, candidate),
       });
       const target = choices.find(candidate => Object.values(grading(candidate)).every(Boolean)) ?? promptWord;
@@ -1099,7 +1099,7 @@ function Learn({
     onSessionChange({
       ...activeSession,
       index: activeSession.index - 1,
-      revealed: isCombined(activeSession.results?.[activeSession.index - 1]?.direction) || activeSession.results?.[activeSession.index - 1]?.reason === "meaning" || activeSession.results?.[activeSession.index - 1]?.direction === "zh-tone" && !!activeSession.results?.[activeSession.index - 1],
+      revealed: !!activeSession.results?.[activeSession.index - 1] && (isFlexible(activeSession.results?.[activeSession.index - 1]?.direction) || isCombined(activeSession.results?.[activeSession.index - 1]?.direction) || activeSession.results?.[activeSession.index - 1]?.reason === "meaning" || activeSession.results?.[activeSession.index - 1]?.direction === "zh-tone"),
       promptMode: "character",
       ratings: {},
     });
@@ -1229,7 +1229,7 @@ function Learn({
       <section data-exercise-key={exerciseKey(session)} data-writing-hanzi={!session.revealed && needsWriting ? word.hanzi : undefined} data-writing-completed={!session.revealed && combined && pending?.writingMistakes ? JSON.stringify(pending.writingMistakes) : undefined} className={`flashcard ${combined ? "combined-card" : ""} ${session.revealed ? "revealed" : ""}`}>
         <div className="flashcard-meta">
           <div className="display-controls" role="group" aria-label="Weergave">
-            <ToneHintSwitch enabled={settings.toneHints} onChange={onToneHintsChange} disabled={(toneOnly || needsTone || (flexible && needsPinyin)) && !session.revealed}/>
+            <ToneHintSwitch enabled={settings.toneHints} onChange={onToneHintsChange} disabled={(toneOnly || (flexible && (needsTone || needsPinyin))) && !session.revealed}/>
             <SandhiSwitch enabled={settings.showSandhi} onChange={onSandhiChange}/>
           </div>
           <span className="flashcard-hsk-tag">{levelLabel(word.level, word.custom)}</span>
