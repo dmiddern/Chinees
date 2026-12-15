@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./ChineseFontSettings.css";
 
 const CHINESE_FONTS = [
@@ -54,9 +54,15 @@ export function applyChineseFont(value: ChineseFontId) {
   document.documentElement.style.setProperty("--hanzi-font", fontStack(font));
 }
 
-export default function ChineseFontSettings({ value, onChange }: { value: ChineseFontId; onChange: (value: ChineseFontId) => void }) {
+export function fontLabel(id: ChineseFontId) { return CHINESE_FONTS.find(font => font.id === id)?.name ?? "Standaard"; }
+export function preloadChineseFonts(ids: ChineseFontId[]) { ids.forEach(id => { const font = CHINESE_FONTS.find(item => item.id === id); if (font) void loadFont(font).catch(() => undefined); }); }
+export function exerciseFont(ids: ChineseFontId[], key: string) { let hash = 0; for (const char of key) hash = (Math.imul(31, hash) + char.charCodeAt(0)) >>> 0; return fontStack(CHINESE_FONTS.find(font => font.id === ids[hash % ids.length]) ?? CHINESE_FONTS[0]); }
+
+export default function ChineseFontSettings({ value, onChange, randomFonts, onRandomFontsChange }: { value: ChineseFontId; onChange: (value: ChineseFontId) => void; randomFonts: ChineseFontId[]; onRandomFontsChange: (value: ChineseFontId[]) => void }) {
+  const [sample, setSample] = useState(SAMPLE);
+  const groups = [{ title: "Drukschrift", ids: ["default","sans","fangsong","xiaowei","qingke","kuaile"] }, { title: "Handschrift", ids: ["wenkai","yozai"] }, { title: "Kalligrafie", ids: ["kai","longcang","liujian"] }];
   const [previewState, setPreviewState] = useState<Partial<Record<ChineseFontId, "loading" | "ready" | "error">>>({});
-  function loadPreviews() {
+  useEffect(() => {
     CHINESE_FONTS.forEach(font => {
       setPreviewState(current => ({ ...current, [font.id]: "loading" }));
       void loadFont(font)
@@ -66,17 +72,16 @@ export default function ChineseFontSettings({ value, onChange }: { value: Chines
         .then(() => setPreviewState(current => ({ ...current, [font.id]: "ready" })))
         .catch(() => setPreviewState(current => ({ ...current, [font.id]: "error" })));
     });
-  }
+  }, []);
   return (
-    <details className="settings-collapsible chinese-font-settings" onToggle={event => {
-      if (event.currentTarget.open) loadPreviews();
-    }}>
-      <summary><span>Chinese lettertypes</span><b aria-hidden="true">⌄</b></summary>
+    <div className="chinese-font-settings">
       <section className="settings-card chinese-font-content">
         <p className="chinese-font-note">Kies hoe de Chinese karakters worden weergegeven. De keuze wordt automatisch bewaard op dit toestel.</p>
-        <div className="chinese-font-options" role="group" aria-label="Chinees lettertype">
-          {CHINESE_FONTS.map(font => (
-            <button key={font.id} type="button" className="chinese-font-option" aria-pressed={value === font.id}
+        <label className="settings-sample-input"><strong>Voorbeeldtekst</strong><input value={sample} maxLength={70} onChange={event => setSample(event.target.value)} placeholder={SAMPLE}/></label>
+        <p className="settings-footnote">Vink minstens twee lettertypes aan om ze tijdens woordoefeningen af te wisselen. Zonder selectie blijft je vaste lettertype actief.</p>
+        {groups.map(group => <section key={group.title}><h3>{group.title}</h3><div className="chinese-font-options" role="group" aria-label={group.title}>
+          {CHINESE_FONTS.filter(font => group.ids.includes(font.id)).map(font => <div key={font.id} className="settings-font-item">
+            <button type="button" className="chinese-font-option" aria-pressed={value === font.id}
               onClick={() => onChange(font.id)}>
               <span className="chinese-font-heading">
                 <strong>{font.name}</strong>
@@ -84,14 +89,16 @@ export default function ChineseFontSettings({ value, onChange }: { value: Chines
               </span>
               <span className="chinese-font-description">{font.style}</span>
               <span className="chinese-font-sample" lang="zh-CN" style={{ fontFamily: fontStack(font) }}>
-                {SAMPLE}
+                {sample || SAMPLE}
                 {previewState[font.id] !== "ready" && <small lang="nl" style={{ display: "block", fontFamily: "system-ui, sans-serif", fontSize: 11 }}>{previewState[font.id] === "error" ? "Standaardweergave (laden mislukt)" : "Lettertype laden…"}</small>}
               </span>
             </button>
-          ))}
-        </div>
+            <label className="settings-font-random"><input type="checkbox" checked={randomFonts.includes(font.id)} onChange={event => onRandomFontsChange(event.target.checked ? [...randomFonts, font.id] : randomFonts.filter(id => id !== font.id))}/> Afwisselen</label>
+          </div>)}
+        </div></section>)}
+        {randomFonts.length > 0 && <button type="button" className="button secondary-button" onClick={() => onRandomFontsChange([])}>Stop afwisselen</button>}
         <p className="chinese-font-note">Lettertypes worden vanuit de app geladen. Zhuque Fangsong is een testversie. Bij ontbrekende karakters wordt een leesbaar standaardlettertype gebruikt. Schrijfvolgorde en toonkleuren blijven ongewijzigd.</p>
       </section>
-    </details>
+    </div>
   );
 }

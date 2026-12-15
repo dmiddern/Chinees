@@ -4,7 +4,9 @@ import TonePinyin from "./components/TonePinyin";
 import { acceptedWordPinyin, baseHanziTones, basePinyin, formLabels, answerLabels, promptForms, availableAnswers, directionParts, makeDirection, isFlexible, checkSpelling, checkTones, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones, dailyHanziTones } from "./lib/practiceDirections";
 import type { PromptForm, AnswerForm } from "./lib/practiceDirections";
 import { useEffect, useMemo, useRef, useState } from "react";
-import ChineseFontSettings, { applyChineseFont, normalizeChineseFont, type ChineseFontId } from "./components/ChineseFontSettings";
+import ChineseFontSettings, { applyChineseFont, normalizeChineseFont, fontLabel, preloadChineseFonts, exerciseFont, type ChineseFontId } from "./components/ChineseFontSettings";
+import { WritingSettings, DataSettings, SettingsGroup, SettingsRow, SettingsToggle, type ThemePreference } from "./components/SettingsPanels";
+import "./components/SettingsPanels.css";
 import { DEFAULT_WORD_PROMPT, loadWordPromptTemplate, saveWordPromptTemplate, wordExplanationPrompt, wordExplanationUrl } from "./lib/chatgptWord";
 import { createPortal, flushSync } from "react-dom";
 import { wordsData } from "./data/words";
@@ -28,6 +30,10 @@ type Tab = "home" | "learn" | "guide" | "words" | "lists" | "write" | "sentences
 
 interface Settings {
   chineseFont: ChineseFontId;
+  hanziScale: number;
+  pinyinScale: number;
+  toneColors: boolean;
+  randomFonts: ChineseFontId[];
   toneHints: boolean;
   showSandhi: boolean;
   dailyGoal: number;
@@ -60,6 +66,10 @@ function literalMeaning(word: Word) {
 }
 const defaultSettings: Settings = {
   chineseFont: "default",
+  hanziScale: 100,
+  pinyinScale: 100,
+  toneColors: true,
+  randomFonts: [],
   toneHints: false,
   showSandhi: true,
   dailyGoal: DEFAULT_DAILY_GOAL,
@@ -108,13 +118,17 @@ function levelLabel(level: HskLevel, custom = false) {
 function App() {
   const [tab, setTab] = useState<Tab>("home");
   const [lastMainTab, setLastMainTab] = useState<Tab>("home");
-  const [theme, setTheme] = useState<"light" | "dark">(() => localStorage.getItem("chinees.theme") === "dark" ? "dark" : "light");
+  const [theme, setTheme] = useState<ThemePreference>(() => { const saved = localStorage.getItem("chinees.theme"); return saved === "light" || saved === "dark" ? saved : "system"; });
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
+  useEffect(() => { const media = window.matchMedia("(prefers-color-scheme: dark)"); const change = () => setSystemDark(media.matches); media.addEventListener("change", change); return () => media.removeEventListener("change", change); }, []);
+  const effectiveTheme = theme === "system" ? (systemDark ? "dark" : "light") : theme;
   const openSettings = () => { if (tab !== "settings") setLastMainTab(tab); setTab("settings"); };
-  useEffect(() => { localStorage.setItem("chinees.theme", theme); document.documentElement.dataset.appTheme = theme; }, [theme]);
+  useEffect(() => { localStorage.setItem("chinees.theme", theme); document.documentElement.dataset.appTheme = effectiveTheme; }, [theme, effectiveTheme]);
   const [progress, setProgress] = useState<ProgressMap>(() => loadProgress());
   const [settings, setSettings] = useState<Settings>(() => {
     const stored = loadSettings(defaultSettings);
-    return { ...stored, dailyGoal: normalizeDailyGoal(stored.dailyGoal), chineseFont: normalizeChineseFont(stored.chineseFont) };
+    const scale = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.min(140, Math.max(80, value)) : 100;
+    return { ...stored, dailyGoal: normalizeDailyGoal(stored.dailyGoal), chineseFont: normalizeChineseFont(stored.chineseFont), hanziScale: scale(stored.hanziScale), pinyinScale: scale(stored.pinyinScale), randomFonts: Array.isArray(stored.randomFonts) ? [...new Set(stored.randomFonts.map(normalizeChineseFont))] : [] };
   });
   const [dailySets, setDailySets] = useState<DailySetMap>(() => loadDailySets());
   const [articleProgress, setArticleProgress] = useState<ArticleProgressMap>(() => loadArticleProgress());
@@ -129,6 +143,10 @@ function App() {
   useEffect(() => {
     saveSettings(settings);
     applyChineseFont(settings.chineseFont);
+    document.documentElement.style.setProperty("--hanzi-scale", String(settings.hanziScale / 100));
+    document.documentElement.style.setProperty("--pinyin-scale", String(settings.pinyinScale / 100));
+    document.documentElement.dataset.toneColorPreference = settings.toneColors ? "on" : "off";
+    preloadChineseFonts(settings.randomFonts);
     document.documentElement.dataset.toneHints = settings.toneHints ? "on" : "off";
     document.documentElement.dataset.sandhi = settings.showSandhi ? "on" : "off";
   }, [settings]);
@@ -280,7 +298,7 @@ function App() {
   }
 
   return (
-    <div className="app-shell" data-app-theme={theme}>
+    <div className="app-shell" data-app-theme={effectiveTheme}>
       {tab !== "learn" && tab !== "words" && <header className="topbar">
         <button className="brand" onClick={() => setTab("home")} aria-label="Ga naar vandaag">
           <span className="brand-mark">中</span>
@@ -1230,7 +1248,7 @@ function Learn({
         </button>
       </header>
 
-      <section data-exercise-key={exerciseKey(session)} data-writing-hanzi={!session.revealed && needsWriting ? word.hanzi : undefined} data-writing-completed={!session.revealed && combined && pending?.writingMistakes ? JSON.stringify(pending.writingMistakes) : undefined} className={`flashcard ${combined ? "combined-card" : ""} ${session.revealed ? "revealed" : ""}`}>
+      <section style={settings.randomFonts.length > 1 ? { "--hanzi-font": exerciseFont(settings.randomFonts, exerciseKey(session)) } as React.CSSProperties : undefined} data-exercise-key={exerciseKey(session)} data-writing-hanzi={!session.revealed && needsWriting ? word.hanzi : undefined} data-writing-completed={!session.revealed && combined && pending?.writingMistakes ? JSON.stringify(pending.writingMistakes) : undefined} className={`flashcard ${combined ? "combined-card" : ""} ${session.revealed ? "revealed" : ""}`}>
         <div className="flashcard-meta">
           <div className="display-controls" role="group" aria-label="Weergave">
             <ToneHintSwitch enabled={settings.toneHints} onChange={onToneHintsChange} disabled={(toneOnly || (flexible && (needsTone || needsPinyin))) && !session.revealed}/>
@@ -2389,8 +2407,7 @@ function ChatGPTPromptSettings() {
       setMessage("Opslaan mislukt. Controleer of lokale opslag beschikbaar is.");
     }
   }
-  return <details className="settings-collapsible prompt-settings">
-    <summary><span>ChatGPT-prompt</span><b aria-hidden="true">⌄</b></summary>
+  return <div className="prompt-settings">
     <div className="settings-card prompt-settings-content">
       <p>Pas de uitleg aan die je via ChatGPT of Kopieer bij elk woord opvraagt. De variabelen worden automatisch ingevuld.</p>
       <div className="prompt-variable-list">
@@ -2418,90 +2435,64 @@ function ChatGPTPromptSettings() {
         onClick={event => { if (!draft.trim() || missingWord) event.preventDefault(); }} aria-disabled={!draft.trim() || missingWord}>Test in ChatGPT <MonoIcon name="external" size={16} /></a>
       <p className="prompt-storage-note">Je prompt wordt lokaal op dit toestel bewaard.</p>
     </div>
-  </details>;
+  </div>;
 }
 
-function SettingsView({
-  settings,
-  theme,
-  onThemeChange,
-  onChange,
-  onToggleLevel,
-  onReset,
-}: {
-  settings: Settings;
-  theme: "light" | "dark";
-  onThemeChange: (theme: "light" | "dark") => void;
-  onChange: (patch: Partial<Settings>) => void;
-  onToggleLevel: (level: HskLevel) => void;
-  onReset: () => void;
+function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel, onReset }: {
+  settings: Settings; theme: ThemePreference; onThemeChange: (theme: ThemePreference) => void;
+  onChange: (patch: Partial<Settings>) => void; onToggleLevel: (level: HskLevel) => void; onReset: () => void;
 }) {
-  return (
-    <div className="page settings-page">
-      <div className="page-title-row"><div><p className="eyebrow">Persoonlijk</p><h1>Instellingen</h1></div></div>
-      <section className="settings-card"><h2>Weergave</h2><div className="appearance-choices"><button type="button" className={theme === "light" ? "active" : ""} onClick={() => onThemeChange("light")}>Licht</button><button type="button" className={theme === "dark" ? "active" : ""} onClick={() => onThemeChange("dark")}>Donker</button></div>
-        <div className="display-controls settings-display-controls" role="group" aria-label="Toonweergave">
-          <ToneHintSwitch enabled={settings.toneHints} onChange={toneHints => onChange({ toneHints })}/>
-          <SandhiSwitch enabled={settings.showSandhi} onChange={showSandhi => onChange({ showSandhi })}/>
-        </div>
-        <p className="tone-settings-description">Uitspraak toont de natuurlijke uitspraak onder de basistonen. Neutrale lettergrepen krijgen geen toonteken.</p>
-      </section>
-      <ChineseFontSettings value={settings.chineseFont} onChange={chineseFont => onChange({ chineseFont })} />
-      <ChatGPTPromptSettings />
-      <section className="settings-card">
-        <h2>Actieve niveaus</h2>
-        <div className="level-selector left">
-          {hskLevels.map((level) => (
-            <button className={settings.levels.includes(level as HskLevel) ? "active" : ""} key={level} onClick={() => onToggleLevel(level as HskLevel)}>
-              HSK {level}
-            </button>
-          ))}
-        </div>
-      </section>
-      <section className="settings-card">
-        <h2>Daglijsten</h2>
-        <label>
-          <span><strong>Woorden per daglijst</strong><small>{settings.dailyGoal} woorden</small></span>
-          <input type="range" min="5" max="50" step="5" value={settings.dailyGoal} onChange={(event) => onChange({ dailyGoal: normalizeDailyGoal(Number(event.target.value)) })} />
-        </label>
-      </section>
-      <section className="settings-card">
-        <label>
-          <span><strong>Uitspraaksnelheid</strong><small>{Math.round(settings.speechRate * 100)}%</small></span>
-          <input type="range" min="0.5" max="1" step="0.05" value={settings.speechRate} onChange={(event) => onChange({ speechRate: Number(event.target.value) })} />
-        </label>
-      </section>
-      <section className="settings-card">
-        <h2>Tekennauwkeurigheid</h2>
-        <div className="precision-options" role="group" aria-label="Tekennauwkeurigheid">
-          {([
-            ["relaxed", "Soepel"],
-            ["normal", "Normaal"],
-            ["precise", "Precies"],
-          ] as const).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className={settings.drawingPrecision === value ? "active" : ""}
-              onClick={() => onChange({ drawingPrecision: value })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </section>
-      <section className="settings-card about-card">
-        <h2>Installeren op je gsm</h2>
-        <p><strong>iPhone:</strong> open de site in Safari, tik op Delen en kies ‘Zet op beginscherm’.</p>
-        <p><strong>Android:</strong> open het browsermenu en kies ‘App installeren’.</p>
-      </section>
-      <section className="settings-card about-card">
-        <h2>Over deze woordenlijst</h2>
-        <p>Nieuwe HSK-standaard: 300 woorden in HSK 1, 200 nieuwe in HSK 2, 500 in HSK 3, 1.000 in HSK 4, 1.600 in HSK 5, 1.800 in HSK 6 en ongeveer 5.600 in de gezamenlijke gevorderdenband HSK 7-9.</p>
-      </section>
-      <button className="danger-button" onClick={onReset}>Wis alle leerresultaten</button>
+  type Screen = "levels" | "daily" | "practice" | "theme" | "fonts" | "size" | "tones" | "audio" | "writing" | "prompt" | "data" | "about";
+  const [screen, setScreen] = useState<Screen | null>(null);
+  const titles: Record<Screen, string> = { levels: "HSK-niveaus", daily: "Daglijsten", practice: "Oefenvoorkeuren", theme: "Thema", fonts: "Chinese lettertypes", size: "Tekstgrootte", tones: "Tonen en hints", audio: "Uitspraak en audio", writing: "Schrijfoefeningen", prompt: "ChatGPT-prompt", data: "Gegevens en back-up", about: "Over de app" };
+  const themeName = { system: "Systeem", light: "Licht", dark: "Donker" }[theme];
+  const row = (id: Screen, icon: string, value?: string) => <SettingsRow label={titles[id]} icon={icon} value={value} onClick={() => setScreen(id)} />;
+  return <div className="page settings-page settings-native">
+    <div className="settings-native-header">
+      {screen && <button type="button" className="settings-back" onClick={() => setScreen(null)} aria-label="Terug naar instellingen">‹ Instellingen</button>}
+      <h1>{screen ? titles[screen] : "Instellingen"}</h1>
     </div>
-  );
+    {!screen && <>
+      <SettingsGroup title="Leren">
+        {row("levels", "levels", settings.levels.map(level => "HSK " + level).join(", "))}
+        {row("daily", "daily", settings.dailyGoal + " woorden")}
+        {row("practice", "practice", directionLabels[settings.direction] || "Aangepast")}
+      </SettingsGroup>
+      <SettingsGroup title="Weergave">
+        {row("theme", "theme", themeName)}
+        {row("fonts", "font", settings.randomFonts.length > 1 ? "Wisselend" : fontLabel(settings.chineseFont))}
+        {row("size", "size", settings.hanziScale + "% / " + settings.pinyinScale + "%")}
+        {row("tones", "tones", settings.toneHints ? "Hints aan" : "Hints uit")}
+      </SettingsGroup>
+      <SettingsGroup title="Uitspraak en schrijven">
+        {row("audio", "audio", Math.round(settings.speechRate * 100) + "%")}
+        {row("writing", "writing")}
+      </SettingsGroup>
+      <SettingsGroup title="Geavanceerd">
+        {row("prompt", "prompt")}
+        {row("data", "data")}
+        {row("about", "about")}
+      </SettingsGroup>
+      <p className="settings-footnote">Voorkeuren worden op dit toestel bewaard.</p>
+    </>}
+    {screen === "levels" && <section className="settings-card"><p className="settings-footnote">Kies de niveaus waaruit je wilt leren. Minstens één niveau blijft actief.</p><div className="level-selector left">{hskLevels.map(level => <button type="button" key={level} aria-pressed={settings.levels.includes(level)} className={settings.levels.includes(level) ? "active" : ""} onClick={() => onToggleLevel(level)}>HSK {level}</button>)}</div></section>}
+    {screen === "daily" && <section className="settings-card"><label><span><strong>Woorden per daglijst</strong><small>{settings.dailyGoal}</small></span><input type="range" min="5" max="50" step="5" value={settings.dailyGoal} onChange={event => onChange({ dailyGoal: normalizeDailyGoal(Number(event.target.value)) })}/></label><p className="settings-footnote">Geldt voor nieuwe daglijsten. Bestaande lijsten blijven intact.</p></section>}
+    {screen === "practice" && <section className="settings-card"><p className="settings-footnote">Standaard oefenrichting voor nieuwe sessies. Je kunt tijdens het oefenen van richting wisselen.</p><div className="settings-choice-list">{directions.map(direction => <button type="button" key={direction} aria-pressed={settings.direction === direction} onClick={() => onChange({ direction })}>{directionLabels[direction] || direction}<span>{settings.direction === direction ? "✓" : ""}</span></button>)}</div></section>}
+    {screen === "theme" && <section className="settings-card settings-choice-list">{(["system","light","dark"] as const).map(item => <button type="button" key={item} aria-pressed={theme === item} onClick={() => onThemeChange(item)}>{{ system: "Volg systeeminstellingen", light: "Licht", dark: "Donker" }[item]}<span>{theme === item ? "✓" : ""}</span></button>)}</section>}
+    {screen === "fonts" && <ChineseFontSettings value={settings.chineseFont} onChange={chineseFont => onChange({ chineseFont })} randomFonts={settings.randomFonts} onRandomFontsChange={randomFonts => onChange({ randomFonts })}/>}
+    {screen === "size" && <section className="settings-card">
+      <div className="settings-size-preview"><div className="settings-hanzi-example" lang="zh-CN">我爱学中文。</div><div className="settings-pinyin-example"><TonePinyin hanzi="我爱学中文" pinyin="wǒ ài xué zhōng wén"/></div></div>
+      <label><span><strong>Chinese karakters</strong><small>{settings.hanziScale}%</small></span><input type="range" min="80" max="140" step="10" value={settings.hanziScale} onChange={event => onChange({ hanziScale: Number(event.target.value) })}/></label>
+      <label><span><strong>Pinyin</strong><small>{settings.pinyinScale}%</small></span><input type="range" min="80" max="140" step="10" value={settings.pinyinScale} onChange={event => onChange({ pinyinScale: Number(event.target.value) })}/></label>
+      <button className="button secondary-button" type="button" onClick={() => onChange({ hanziScale: 100, pinyinScale: 100 })}>Standaardgrootte</button>
+    </section>}
+    {screen === "tones" && <SettingsGroup title="Visuele ondersteuning"><SettingsToggle label="Toonkleuren" description="Kleur per toon bij karakters en pinyin." checked={settings.toneColors} onChange={toneColors => onChange({ toneColors })}/><SettingsToggle label="Visuele toonhints" description="Tooncontour bij Chinese karakters." checked={settings.toneHints} onChange={toneHints => onChange({ toneHints })}/><SettingsToggle label="Natuurlijke uitspraak (sandhi)" description="Toon de gesproken tonen naast de oorspronkelijke tonen." checked={settings.showSandhi} onChange={showSandhi => onChange({ showSandhi })}/><p className="settings-footnote">De oorspronkelijke tonen blijven zichtbaar bij pinyin.</p></SettingsGroup>}
+    {screen === "audio" && <section className="settings-card"><label><span><strong>Uitspraaksnelheid</strong><small>{Math.round(settings.speechRate * 100)}%</small></span><input type="range" min="0.5" max="1" step="0.05" value={settings.speechRate} onChange={event => onChange({ speechRate: Number(event.target.value) })}/></label><button className="button secondary-button" type="button" onClick={() => speakMandarin("我爱学中文", settings.speechRate)}>▶ Voorbeeld beluisteren</button></section>}
+    {screen === "writing" && <WritingSettings/>}
+    {screen === "prompt" && <ChatGPTPromptSettings/>}
+    {screen === "data" && <DataSettings words={words} onReset={onReset}/>}
+    {screen === "about" && <section className="settings-card"><h2>Chinees leren</h2><p>HSK 1 tot en met 9, volgens de nieuwe HSK-standaard.</p><p className="settings-footnote">Op iPhone: open in Safari, kies Delen en Zet op beginscherm. Op Android: kies App installeren in het browsermenu.</p><p className="settings-footnote">Versie: instellingen 2.0</p></section>}
+  </div>;
 }
 
 function WordSheet({
