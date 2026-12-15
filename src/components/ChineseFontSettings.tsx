@@ -29,11 +29,6 @@ function fontStack(font: ChineseFont): string {
   return font.family ? `"${font.family}", ${FALLBACK}` : FALLBACK;
 }
 
-const externalStyles: Partial<Record<ChineseFontId, string>> = {
-  wenkai: "https://cdn.jsdelivr.net/npm/lxgw-wenkai-gb-web@1.522.0/lxgwwenkaigb-regular/result.css",
-  fangsong: "https://cdn.jsdelivr.net/npm/@free-fonts/zhuque-fangsong@1.0.0/zhuque-fangsong.css",
-  yozai: "https://fontsapi.zeoseven.com/192/main/result.css",
-};
 const fontLoads = new Map<ChineseFontId, Promise<void>>();
 
 function loadFont(font: ChineseFont): Promise<void> {
@@ -43,7 +38,7 @@ function loadFont(font: ChineseFont): Promise<void> {
     const link = document.createElement("link");
     link.id = `chinese-font-${font.id}`;
     link.rel = "stylesheet";
-    link.href = externalStyles[font.id] ?? `https://fonts.googleapis.com/css2?family=${encodeURIComponent(font.family).replace(/%20/g, "+")}&display=swap`;
+    link.href = `/fonts/${font.id}/font.css`;
     link.onload = () => resolve();
     link.onerror = () => { link.remove(); reject(new Error("Lettertype niet beschikbaar")); };
     document.head.append(link);
@@ -65,8 +60,10 @@ export default function ChineseFontSettings({ value, onChange }: { value: Chines
     CHINESE_FONTS.forEach(font => {
       setPreviewState(current => ({ ...current, [font.id]: "loading" }));
       void loadFont(font)
-        .then(() => document.fonts.load(`400 26px "${font.family}"`, SAMPLE))
-        .then(faces => setPreviewState(current => ({ ...current, [font.id]: faces.length ? "ready" : "error" })))
+        .then(async () => {
+          if (document.fonts?.load) await document.fonts.load(`400 26px "${font.family}"`, SAMPLE);
+        })
+        .then(() => setPreviewState(current => ({ ...current, [font.id]: "ready" })))
         .catch(() => setPreviewState(current => ({ ...current, [font.id]: "error" })));
     });
   }
@@ -87,12 +84,13 @@ export default function ChineseFontSettings({ value, onChange }: { value: Chines
               </span>
               <span className="chinese-font-description">{font.style}</span>
               <span className="chinese-font-sample" lang="zh-CN" style={{ fontFamily: fontStack(font) }}>
-                {previewState[font.id] === "ready" ? SAMPLE : <small lang="nl" style={{ fontFamily: "system-ui, sans-serif", fontSize: 12 }}>{previewState[font.id] === "error" ? "Voorbeeld niet beschikbaar" : "Lettertype laden…"}</small>}
+                {SAMPLE}
+                {previewState[font.id] !== "ready" && <small lang="nl" style={{ display: "block", fontFamily: "system-ui, sans-serif", fontSize: 11 }}>{previewState[font.id] === "error" ? "Standaardweergave (laden mislukt)" : "Lettertype laden…"}</small>}
               </span>
             </button>
           ))}
         </div>
-        <p className="chinese-font-note">Lettertypes laden via internet. Zhuque Fangsong is een testversie. Bij ontbrekende karakters wordt een leesbaar standaardlettertype gebruikt. Schrijfvolgorde en toonkleuren blijven ongewijzigd.</p>
+        <p className="chinese-font-note">Lettertypes worden vanuit de app geladen. Zhuque Fangsong is een testversie. Bij ontbrekende karakters wordt een leesbaar standaardlettertype gebruikt. Schrijfvolgorde en toonkleuren blijven ongewijzigd.</p>
       </section>
     </details>
   );

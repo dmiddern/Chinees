@@ -1,4 +1,4 @@
-const CACHE = "chinees-v27";
+const CACHE = "chinees-v28";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -15,6 +15,16 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  if (new URL(event.request.url).origin !== self.location.origin) return;
+  if (new URL(event.request.url).pathname.startsWith("/fonts/")) {
+    event.respondWith(caches.match(event.request).then(async cached => {
+      if (cached) return cached;
+      const response = await fetch(event.request);
+      if (response.ok) await (await caches.open(CACHE)).put(event.request, response.clone());
+      return response;
+    }));
+    return;
+  }
 
   const isAppAsset = event.request.mode === "navigate"
     || event.request.destination === "script"
