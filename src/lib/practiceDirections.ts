@@ -1,29 +1,77 @@
 import type { Direction, Skill, Word } from "../types";
 import { wordsData } from "../data/words";
 import { analyzeSandhi, type SandhiForms } from "./sandhiCore.mjs";
-export const formLabels = { nl: "NL", zh: "汉字", pinyin: "拼音" } as const;
-export const directions: Direction[] = ["zh-nl", "nl-zh", "zh-pinyin", "pinyin-zh", "nl-pinyin", "pinyin-nl", "nl-pinyin-zh", "zh-nl-pinyin", "pinyin-nl-zh", "zh-tone"];
-export const directionLabels: Record<Direction, string> = {
-  "zh-nl": "汉字 → NL", "nl-zh": "NL → 汉字",
-  "zh-pinyin": "汉字 → 拼音", "pinyin-zh": "拼音 → 汉字",
-  "nl-pinyin": "NL → 拼音", "pinyin-nl": "拼音 → NL",
-  "nl-pinyin-zh": "NL → 拼音 + 汉字", "zh-nl-pinyin": "汉字 → NL + 拼音",
-  "pinyin-nl-zh": "拼音 → NL + 汉字",
-  "zh-tone": "汉字 + 拼音 → Toon",
-};
-
-export function isCombined(direction?: Direction) {
-  return direction?.split("-").length === 3;
+export const formLabels = { audio: "Audio", pinyin: "拼音", zh: "汉字", nl: "NL" } as const;
+export type PromptForm = keyof typeof formLabels;
+export type AnswerForm = Exclude<PromptForm, "audio"> | "tone";
+export const answerLabels = { pinyin: "拼音", zh: "汉字", nl: "NL", tone: "Toon" } as const;
+export const promptForms: PromptForm[] = ["audio", "pinyin", "zh", "nl"];
+export const answerForms: AnswerForm[] = ["pinyin", "zh", "nl", "tone"];
+const legacyDirections: Direction[] = ["zh-nl", "nl-zh", "zh-pinyin", "pinyin-zh", "nl-pinyin", "pinyin-nl", "nl-pinyin-zh", "zh-nl-pinyin", "pinyin-nl-zh", "zh-tone"];
+export function directionParts(direction?: Direction): { sources: PromptForm[]; answers: AnswerForm[] } {
+  if (direction === "zh-tone") return { sources: ["zh", "pinyin"], answers: ["tone"] };
+  if (direction?.startsWith("mix:")) {
+    const [sources, answers] = direction.slice(4).split(">");
+    return { sources: (sources || "").split("+") as PromptForm[], answers: (answers || "").split("+") as AnswerForm[] };
+  }
+  const [source, ...targets] = (direction || "zh-nl").split("-");
+  const answers = targets as AnswerForm[];
+  if (answers.includes("pinyin")) answers.push("tone"); // Legacy Pinyin required tones.
+  return { sources: [source as PromptForm], answers };
 }
-
+export function availableAnswers(sources: PromptForm[]): AnswerForm[] {
+  return answerForms.filter(answer => answer === "tone" || !sources.includes(answer));
+}
+export function makeDirection(sources: PromptForm[], answers: AnswerForm[]): Direction | null {
+  const given = promptForms.filter(form => sources.includes(form));
+  const expected = availableAnswers(given).filter(form => answers.includes(form));
+  if (!given.length || !expected.length) return null;
+  // Retain legacy keys when the exercise is semantically identical.
+  const legacy = legacyDirections.find(direction => {
+    const parts = directionParts(direction);
+    return parts.sources.length === given.length && given.every(form => parts.sources.includes(form))
+      && parts.answers.length === expected.length && expected.every(form => parts.answers.includes(form));
+  });
+  return legacy || `mix:${given.join("+")}>${expected.join("+")}`;
+}
+export function isFlexible(direction?: Direction) { return !!direction?.startsWith("mix:"); }
+export const directions: Direction[] = [...legacyDirections];
+for (let mask = 1; mask < 1 << promptForms.length; mask++) {
+  const sources = promptForms.filter((_, i) => mask & (1 << i));
+  const options = availableAnswers(sources);
+  for (let target = 1; target < 1 << options.length; target++) {
+    const direction = makeDirection(sources, options.filter((_, i) => target & (1 << i)));
+    if (direction && !directions.includes(direction)) directions.push(direction);
+  }
+}
+export const directionLabels = Object.fromEntries(directions.map(direction => {
+  const {sources, answers} = directionParts(direction);
+  return [direction, sources.map(form => formLabels[form]).join(" + ") + " → " + answers.map(form => answerLabels[form]).join(" + ")];
+})) as Record<Direction, string>;
+export function isCombined(direction?: Direction) {
+  if (!direction) return false;
+  const { answers } = directionParts(direction);
+  return answers.filter(answer => answer !== "tone" || !answers.includes("pinyin")).length > 1 || (isFlexible(direction) && answers.includes("tone") && answers.includes("pinyin"));
+}
+export function pinyinSpelling(value: string) {
+  return normalizePinyin(value).replace(/[1-5]/g, "");
+}
+export function checkSpelling(input: string, word: Word): boolean {
+  const actual = pinyinSpelling(input);
+  return !!actual && acceptedWordPinyin(word).some(variant => pinyinSpelling(variant) === actual);
+}
+export function checkTones(input: string, word: Word, fromPinyin: boolean): boolean {
+  const actual = fromPinyin ? normalizePinyin(input).replace(/[^1-5]/g, "") : input;
+  return !!actual && acceptedWordPinyin(word).some(variant => normalizePinyin(variant).replace(/[^1-5]/g, "") === actual);
+}
 export function checkMeaning(input: string, word: Word): boolean {
   const normalize = (value: string) => value.trim().toLocaleLowerCase("nl").replace(/\s+/g, " ");
   const answer = normalize(input);
   return !!answer && [word.meaningNl, ...word.meaningNl.split(/[;,]/)].some(value => normalize(value) === answer);
 }
 export const isDirection = (value: unknown): value is Direction => directions.includes(value as Direction);
-export function directionSkill(direction: Direction): Skill { return direction === "zh-tone" || direction.endsWith("pinyin") ? "pronunciation" : direction.endsWith("zh") ? "writing" : "meaning"; }
-export function promptValue(word: Word, direction: Direction): string { return direction.startsWith("zh-") ? word.hanzi : direction.startsWith("pinyin-") ? word.pinyin : word.meaningNl; }
+export function directionSkill(direction: Direction): Skill { const {answers} = directionParts(direction); return answers.includes("zh") ? "writing" : answers.includes("pinyin") || answers.includes("tone") ? "pronunciation" : "meaning"; }
+export function promptValue(word: Word, direction: Direction): string { const {sources} = directionParts(direction); return sources.includes("zh") ? word.hanzi : sources.includes("pinyin") ? word.pinyin : sources.includes("nl") ? word.meaningNl : ""; }
 export function normalizePinyin(value: string): string {
  const marks: Record<string,string> = { "̄": "1", "́": "2", "̌": "3", "̀": "4" };
  const text = value.toLowerCase().replace(/u:/g,"ü").replace(/v/g,"ü").normalize("NFD");
@@ -93,7 +141,8 @@ export function matchingPromptWords(word: Word, direction: Direction, stored: Wo
    const spelling = toneExerciseParts(word.pinyin).map(part => part.spelling).join(" ");
    return stored.filter(w => w.hanzi === word.hanzi && pinyinVariants(w.pinyin).some(variant => toneExerciseParts(variant).map(part => part.spelling).join(" ") === spelling));
  }
- const key = (w: Word) => direction.startsWith("pinyin-") ? normalizePinyin(basePinyin(w.hanzi,w.pinyin)) : promptValue(w,direction).trim().toLocaleLowerCase("nl");
+ const { sources, answers } = directionParts(direction);
+ const key = (w: Word) => sources.map(source => source === "audio" ? normalizePinyin(w.pinyin.split("/")[0]) : source === "pinyin" ? (answers.includes("tone") ? pinyinSpelling(basePinyin(w.hanzi,w.pinyin)) : normalizePinyin(basePinyin(w.hanzi,w.pinyin))) : source === "zh" ? w.hanzi : w.meaningNl.trim().toLocaleLowerCase("nl")).join("\u0000");
  return stored.filter(w => key(w) === key(word));
 }
 export function toneExerciseParts(text: string): { spelling: string; tone: string }[] {
