@@ -1,0 +1,30 @@
+/* Only the Chinese reading surfaces change, not the Dutch interface or pinyin. */
+:root[data-chinese-font]:not([data-chinese-font="default"]) :is(
+  .brand-mark, .hero-character, .guide-character, .daily-word-preview,
+  .article-tile-hanzi, .article-title-character, .article-example strong,
+  .article-dialogue strong, .related-word-grid strong, .examples-character,
+  .prompt-hanzi, .answer-hanzi, .word-hanzi, .sheet-hanzi,
+  .writing-results strong, .writing-word-heading strong, .character-tabs button,
+  .word-example strong, .daily-set-row > button > strong,
+  .list-search-results strong, .list-word-rows strong, .words-header-mark,
+  .session-mistake-words strong, .examples-writing-panel h3,
+  .sentence-practice-prompt.hanzi, .sentence-practice-answer-chinese,
+  .examples-modal-hanzi, [data-tone-char], [lang="zh"], [lang="zh-CN"]
+):not(.chinese-font-sample) {
+  font-family: var(--hanzi-font) !important;
+}
+
+.chinese-font-content { display: grid; gap: 12px; }
+.chinese-font-note { margin: 0; color: var(--secondary); font-size: 13px; line-height: 1.5; }
+.chinese-font-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; }
+.chinese-font-option {
+  display: grid; gap: 5px; width: 100%; min-width: 0; padding: 12px;
+  color: var(--primary); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; text-align: left; cursor: pointer;
+}
+.chinese-font-option[aria-pressed="true"] { border-color: var(--accent-hover); box-shadow: inset 0 0 0 1px var(--accent-hover); }
+.chinese-font-option:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+.chinese-font-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; }
+.chinese-font-radio { flex-shrink: 0; color: var(--accent-hover); font-size: 17px; }
+.chinese-font-description { font-size: 11px; color: var(--secondary); line-height: 1.4; }
+.chinese-font-sample { display: block; font-size: clamp(20px, 5.5vw, 26px); font-weight: 400; line-height: 1.65; overflow-wrap: anywhere; }

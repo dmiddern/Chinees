@@ -4,6 +4,7 @@ import TonePinyin from "./components/TonePinyin";
 import { acceptedWordPinyin, baseHanziTones, basePinyin, formLabels, answerLabels, promptForms, availableAnswers, directionParts, makeDirection, isFlexible, checkSpelling, checkTones, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones, dailyHanziTones } from "./lib/practiceDirections";
 import type { PromptForm, AnswerForm } from "./lib/practiceDirections";
 import { useEffect, useMemo, useRef, useState } from "react";
+import ChineseFontSettings, { applyChineseFont, normalizeChineseFont, type ChineseFontId } from "./components/ChineseFontSettings";
 import { DEFAULT_WORD_PROMPT, loadWordPromptTemplate, saveWordPromptTemplate, wordExplanationPrompt, wordExplanationUrl } from "./lib/chatgptWord";
 import { createPortal, flushSync } from "react-dom";
 import { wordsData } from "./data/words";
@@ -26,6 +27,7 @@ import type { Direction, HskLevel, ProgressMap, Skill, Word } from "./types";
 type Tab = "home" | "learn" | "guide" | "words" | "lists" | "write" | "sentences" | "settings";
 
 interface Settings {
+  chineseFont: ChineseFontId;
   toneHints: boolean;
   showSandhi: boolean;
   dailyGoal: number;
@@ -57,6 +59,7 @@ function literalMeaning(word: Word) {
     .join(" + ");
 }
 const defaultSettings: Settings = {
+  chineseFont: "default",
   toneHints: false,
   showSandhi: true,
   dailyGoal: DEFAULT_DAILY_GOAL,
@@ -111,7 +114,7 @@ function App() {
   const [progress, setProgress] = useState<ProgressMap>(() => loadProgress());
   const [settings, setSettings] = useState<Settings>(() => {
     const stored = loadSettings(defaultSettings);
-    return { ...stored, dailyGoal: normalizeDailyGoal(stored.dailyGoal) };
+    return { ...stored, dailyGoal: normalizeDailyGoal(stored.dailyGoal), chineseFont: normalizeChineseFont(stored.chineseFont) };
   });
   const [dailySets, setDailySets] = useState<DailySetMap>(() => loadDailySets());
   const [articleProgress, setArticleProgress] = useState<ArticleProgressMap>(() => loadArticleProgress());
@@ -125,6 +128,7 @@ function App() {
   useEffect(() => saveProgress(progress), [progress]);
   useEffect(() => {
     saveSettings(settings);
+    applyChineseFont(settings.chineseFont);
     document.documentElement.dataset.toneHints = settings.toneHints ? "on" : "off";
     document.documentElement.dataset.sandhi = settings.showSandhi ? "on" : "off";
   }, [settings]);
@@ -2442,6 +2446,7 @@ function SettingsView({
         </div>
         <p className="tone-settings-description">Uitspraak toont de natuurlijke uitspraak onder de basistonen. Neutrale lettergrepen krijgen geen toonteken.</p>
       </section>
+      <ChineseFontSettings value={settings.chineseFont} onChange={chineseFont => onChange({ chineseFont })} />
       <ChatGPTPromptSettings />
       <section className="settings-card">
         <h2>Actieve niveaus</h2>
