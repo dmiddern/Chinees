@@ -955,13 +955,13 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 
 
 /* Tone palette tuned for readable contrast on the default warm background. */
-:root{--tone-1:#00852b;--tone-2:#005be0;--tone-3:#f4a261;--tone-4:#d90000}
+:root{--tone-1:var(--tone-custom-1,#00852b);--tone-2:var(--tone-custom-2,#005be0);--tone-3:var(--tone-custom-3,#f4a261);--tone-4:var(--tone-custom-4,#d90000);--tone-5:var(--tone-custom-5,currentColor)}
 /* Words reference: compact mobile-first layout, with the existing warm palette. */
 :root[data-app-theme="dark"]{
   color-scheme:dark;
   --background:#24211f;--surface:#332e2a;--primary:#f0e9e2;--secondary:#bfb1a6;
   --accent:#c28e76;--accent-hover:#d4a38b;--border:#554940;--success:#92b8ad;--warning:#dbac7d;--error:#d39189;
-  --tone-1:#43df75;--tone-2:#68aaff;--tone-3:#f4a261;--tone-4:#ff6060;
+  --tone-1:var(--tone-custom-1,#43df75);--tone-2:var(--tone-custom-2,#68aaff);--tone-3:var(--tone-custom-3,#f4a261);--tone-4:var(--tone-custom-4,#ff6060);
 }
 :root[data-app-theme="dark"] body,
 :root[data-app-theme="dark"] .app-shell{background:var(--background);color:var(--primary)}

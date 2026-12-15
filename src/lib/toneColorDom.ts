@@ -149,8 +149,8 @@ function paint(element: HTMLElement | null, hanzi: string, pinyin: string) {
       const tone = tones[toneIndex] || 5;
       toneIndex += 1;
       span.dataset.tone = String(tone);
-      if (tone !== 5) {
-        const color = `var(--tone-${tone}, ${COLORS[tone]})`;
+      {
+        const color = tone === 5 ? "var(--tone-5, currentColor)" : `var(--tone-${tone}, ${COLORS[tone]})`;
         span.style.setProperty("color", color, "important");
         span.style.setProperty("-webkit-text-fill-color", color, "important");
       }

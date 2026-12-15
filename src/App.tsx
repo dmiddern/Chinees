@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ChineseFontSettings, { applyChineseFont, normalizeChineseFont, fontLabel, preloadChineseFonts, exerciseFont, type ChineseFontId } from "./components/ChineseFontSettings";
 import { WritingSettings, DataSettings, SettingsGroup, SettingsRow, SettingsToggle, type ThemePreference } from "./components/SettingsPanels";
 import "./components/SettingsPanels.css";
+import TonePaletteSettings, { normalizeTonePalette, applyTonePalette, type TonePalette } from "./components/TonePaletteSettings";
 import { DEFAULT_WORD_PROMPT, loadWordPromptTemplate, saveWordPromptTemplate, wordExplanationPrompt, wordExplanationUrl } from "./lib/chatgptWord";
 import { createPortal, flushSync } from "react-dom";
 import { wordsData } from "./data/words";
@@ -33,6 +34,7 @@ interface Settings {
   hanziScale: number;
   pinyinScale: number;
   toneColors: boolean;
+  tonePalette: TonePalette;
   randomFonts: ChineseFontId[];
   toneHints: boolean;
   showSandhi: boolean;
@@ -69,6 +71,7 @@ const defaultSettings: Settings = {
   hanziScale: 100,
   pinyinScale: 100,
   toneColors: true,
+  tonePalette: {},
   randomFonts: [],
   toneHints: false,
   showSandhi: true,
@@ -128,7 +131,7 @@ function App() {
   const [settings, setSettings] = useState<Settings>(() => {
     const stored = loadSettings(defaultSettings);
     const scale = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.min(140, Math.max(80, value)) : 100;
-    return { ...stored, dailyGoal: normalizeDailyGoal(stored.dailyGoal), chineseFont: normalizeChineseFont(stored.chineseFont), hanziScale: scale(stored.hanziScale), pinyinScale: scale(stored.pinyinScale), randomFonts: Array.isArray(stored.randomFonts) ? [...new Set(stored.randomFonts.map(normalizeChineseFont))] : [] };
+    return { ...stored, dailyGoal: normalizeDailyGoal(stored.dailyGoal), chineseFont: normalizeChineseFont(stored.chineseFont), tonePalette: normalizeTonePalette(stored.tonePalette), hanziScale: scale(stored.hanziScale), pinyinScale: scale(stored.pinyinScale), randomFonts: Array.isArray(stored.randomFonts) ? [...new Set(stored.randomFonts.map(normalizeChineseFont))] : [] };
   });
   const [dailySets, setDailySets] = useState<DailySetMap>(() => loadDailySets());
   const [articleProgress, setArticleProgress] = useState<ArticleProgressMap>(() => loadArticleProgress());
@@ -146,6 +149,7 @@ function App() {
     document.documentElement.style.setProperty("--hanzi-scale", String(settings.hanziScale / 100));
     document.documentElement.style.setProperty("--pinyin-scale", String(settings.pinyinScale / 100));
     document.documentElement.dataset.toneColorPreference = settings.toneColors ? "on" : "off";
+    applyTonePalette(settings.tonePalette);
     preloadChineseFonts(settings.randomFonts);
     document.documentElement.dataset.toneHints = settings.toneHints ? "on" : "off";
     document.documentElement.dataset.sandhi = settings.showSandhi ? "on" : "off";
@@ -778,7 +782,7 @@ function DirectionPicker({ initialDirection, onApply, actionLabel = "Toepassen" 
 const toneButtonPaths = ["M5 12H23", "M7 19L21 5", "M5 7L14 21L23 7", "M7 5L21 19"];
 function PinyinToneIcon({ tone }: { tone: number | "ü" }) {
   if (tone === "ü") return <svg className="pinyin-tone-icon" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><circle cx="8" cy="14" r="3.5" /><circle cx="20" cy="14" r="3.5" /></svg>;
-  return <svg className="pinyin-tone-icon" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth={tone === 5 ? "2.5" : "3.5"} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{color: tone === 5 ? "var(--secondary)" : `var(--tone-${tone})`}}>
+  return <svg className="pinyin-tone-icon" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth={tone === 5 ? "2.5" : "3.5"} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{color: tone === 5 ? "var(--tone-custom-5, var(--secondary))" : `var(--tone-${tone})`}}>
     {tone === 5 ? <><circle cx="14" cy="14" r="8" /><path d="M5 23L23 5" /></> : <path d={toneButtonPaths[tone - 1]} />}
   </svg>;
 }
@@ -1714,7 +1718,7 @@ function SentencePractice({ speechRate, dailySets, showSandhi, onSandhiChange }:
                   <div className="sentence-practice-answer-chinese" lang="zh">
                     {[...current.chinese].map((char, index) => /[\u3400-\u9fff]/.test(char)
                       ? <button type="button" key={index} className="examples-character"
-                          onClick={() => setWritingCharacter(char)} aria-label={`Bekijk schrijfvolgorde van ${char}`} style={{color:(() => { const tone = baseHanziTones(current.chinese,current.pinyin)?.[[...current.chinese.slice(0,index)].filter(c => /[\u3400-\u9fff]/.test(c)).length]; return tone && tone < 5 ? "var(--tone-" + tone + ")" : undefined; })()}}>{char}</button>
+                          onClick={() => setWritingCharacter(char)} aria-label={`Bekijk schrijfvolgorde van ${char}`} style={{color:(() => { const tone = baseHanziTones(current.chinese,current.pinyin)?.[[...current.chinese.slice(0,index)].filter(c => /[\u3400-\u9fff]/.test(c)).length]; return tone && tone <= 5 ? "var(--tone-" + tone + ")" : undefined; })()}}>{char}</button>
                       : <span key={index}>{char}</span>)}
                     <button className="sentence-practice-inline-audio" type="button"
                       onClick={() => speakMandarin(current.chinese, speechRate)} aria-label="Beluister de zin">
@@ -1797,7 +1801,7 @@ function WordExampleCard({ word, speechRate }: { word: Word; speechRate: number 
                       {[...example.chinese].map((char, i) => /[\u3400-\u9fff]/.test(char)
                         ? <button type="button" className="examples-character" key={i}
                             onClick={() => setWritingCharacter(char)} aria-label={`Bekijk schrijfvolgorde van ${char}`}
-                            style={{ color: (() => { const tone = baseHanziTones(example.chinese,example.pinyin)?.[[...example.chinese.slice(0, i)].filter((c) => /[\u3400-\u9fff]/.test(c)).length] || example.toneNumbers?.[[...example.chinese.slice(0, i)].filter((c) => /[\u3400-\u9fff]/.test(c)).length]; return tone && tone < 5 ? `var(--tone-${tone})` : undefined; })() }}>{char}</button>
+                            style={{ color: (() => { const tone = baseHanziTones(example.chinese,example.pinyin)?.[[...example.chinese.slice(0, i)].filter((c) => /[\u3400-\u9fff]/.test(c)).length] || example.toneNumbers?.[[...example.chinese.slice(0, i)].filter((c) => /[\u3400-\u9fff]/.test(c)).length]; return tone && tone <= 5 ? `var(--tone-${tone})` : undefined; })() }}>{char}</button>
                         : <span key={i}>{char}</span>)}
                     </div>
                     <button type="button" className="examples-modal-speaker" onClick={() => speakMandarin(example.chinese, speechRate)}
@@ -2486,7 +2490,7 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
       <label><span><strong>Pinyin</strong><small>{settings.pinyinScale}%</small></span><input type="range" min="80" max="140" step="10" value={settings.pinyinScale} onChange={event => onChange({ pinyinScale: Number(event.target.value) })}/></label>
       <button className="button secondary-button" type="button" onClick={() => onChange({ hanziScale: 100, pinyinScale: 100 })}>Standaardgrootte</button>
     </section>}
-    {screen === "tones" && <SettingsGroup title="Visuele ondersteuning"><SettingsToggle label="Toonkleuren" description="Kleur per toon bij karakters en pinyin." checked={settings.toneColors} onChange={toneColors => onChange({ toneColors })}/><SettingsToggle label="Visuele toonhints" description="Tooncontour bij Chinese karakters." checked={settings.toneHints} onChange={toneHints => onChange({ toneHints })}/><SettingsToggle label="Natuurlijke uitspraak (sandhi)" description="Toon de gesproken tonen naast de oorspronkelijke tonen." checked={settings.showSandhi} onChange={showSandhi => onChange({ showSandhi })}/><p className="settings-footnote">De oorspronkelijke tonen blijven zichtbaar bij pinyin.</p></SettingsGroup>}
+    {screen === "tones" && <><SettingsGroup title="Visuele ondersteuning"><SettingsToggle label="Toonkleuren" description="Kleur per toon bij karakters en pinyin." checked={settings.toneColors} onChange={toneColors => onChange({ toneColors })}/><SettingsToggle label="Visuele toonhints" description="Tooncontour bij Chinese karakters." checked={settings.toneHints} onChange={toneHints => onChange({ toneHints })}/><SettingsToggle label="Natuurlijke uitspraak (sandhi)" description="Toon de gesproken tonen naast de oorspronkelijke tonen." checked={settings.showSandhi} onChange={showSandhi => onChange({ showSandhi })}/><p className="settings-footnote">De oorspronkelijke tonen blijven zichtbaar bij pinyin.</p></SettingsGroup><TonePaletteSettings value={settings.tonePalette} onChange={tonePalette => onChange({ tonePalette })} dark={theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches)} enabled={settings.toneColors}/></>}
     {screen === "audio" && <section className="settings-card"><label><span><strong>Uitspraaksnelheid</strong><small>{Math.round(settings.speechRate * 100)}%</small></span><input type="range" min="0.5" max="1" step="0.05" value={settings.speechRate} onChange={event => onChange({ speechRate: Number(event.target.value) })}/></label><button className="button secondary-button" type="button" onClick={() => speakMandarin("我爱学中文", settings.speechRate)}>▶ Voorbeeld beluisteren</button></section>}
     {screen === "writing" && <WritingSettings/>}
     {screen === "prompt" && <ChatGPTPromptSettings/>}
@@ -2628,7 +2632,7 @@ function DailySetSheet({
           {dayWords.map((word, index) => {
             const tones = dailyHanziTones(word.hanzi, word.pinyin);
             let characterIndex = 0;
-            const toneStyle = (tone: number) => ({ color: tone >= 1 && tone <= 4 ? `var(--tone-${tone})` : "var(--primary)" });
+            const toneStyle = (tone: number) => ({ color: tone >= 1 && tone <= 5 ? `var(--tone-${tone})` : "var(--primary)" });
             return <div className="daily-set-row" key={word.id}><button onClick={() => onSelect(word)}>
               <span>{index + 1}</span>
               <strong data-tone-colors="off">{[...word.hanzi].map((character, i) =>

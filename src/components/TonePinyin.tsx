@@ -3,7 +3,7 @@ import type { SandhiPart } from "../lib/sandhiCore.mjs";
 
 function ToneLine({ parts, spoken = false }: {parts: SandhiPart[]; spoken?: boolean}) {
   return <>{parts.map((part,index) => <span key={index}
-    style={{color:part.tone >= 1 && part.tone <= 4 ? "var(--tone-" + part.tone + ")" : undefined}}
+    style={{color:part.tone >= 1 && part.tone <= 5 ? "var(--tone-" + part.tone + ")" : undefined}}
     title={spoken && part.changed && part.tone === 5 ? "Neutrale toon" : undefined}>
     {part.text}
   </span>)}</>;
