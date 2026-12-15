@@ -1278,7 +1278,7 @@ function Learn({
                   </div>)}
                 </> : <p>Geen herkenbare pinyin voor deze toonoefening. Ga naar de volgende kaart.</p>}
               </div>}
-              {separateTone && <div className="pinyin-answer-form" data-tone-colors="off">{toneParts.map((part,index) => <div key={index}><p>{sources.includes("pinyin") ? part.spelling : `Lettergreep ${index + 1}`}</p><div className="pinyin-tone-toolbar" role="group" aria-label={`Toon voor lettergreep ${index+1}`}><PinyinToneButtons selected={Number(toneSelection[index])} onChoose={tone => { if(typeof tone === "number") saveAnswerDraft(pinyinInput, pending?.writingMistakes, meaningInput, toneSelection.slice(0,index) + String(tone) + toneSelection.slice(index+1)); }}/></div></div>)}</div>}
+              {separateTone && <div className="pinyin-answer-form" data-tone-colors="off">{toneParts.map((part,index) => <div key={index}>{sources.includes("pinyin") && <p>{part.spelling}</p>}<div className="pinyin-tone-toolbar" role="group" aria-label={`Toon voor lettergreep ${index+1}`}><PinyinToneButtons selected={Number(toneSelection[index])} onChoose={tone => { if(typeof tone === "number") saveAnswerDraft(pinyinInput, pending?.writingMistakes, meaningInput, toneSelection.slice(0,index) + String(tone) + toneSelection.slice(index+1)); }}/></div></div>)}</div>}
               {(needsPinyin || needsMeaning || (flexible && separateTone)) && <form id="practice-answer-form" className="pinyin-answer-form" onSubmit={event => {
                 event.preventDefault();
                 submitTextAnswers();
