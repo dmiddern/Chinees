@@ -940,6 +940,30 @@ function Learn({
   const [bookmarkLastTouched, setBookmarkLastTouched] = useState<string | null>(null);
   const [newListName, setNewListName] = useState("");
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches ||
+          event.defaultPrevented || event.isComposing || event.repeat ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+      if (settingsOpen || answerWritingOpen || bookmarkOpen ||
+          document.querySelector('[aria-modal="true"], .examples-modal-backdrop, .word-sheet')) return;
+      const target = event.target;
+      if (target instanceof HTMLElement &&
+          (target.isContentEditable || target.closest("input, textarea, select, [role='textbox'], [role='slider'], [role='tablist'], [role='radiogroup']"))) return;
+      const button = document.querySelector<HTMLButtonElement>(
+        event.key === "ArrowRight"
+          ? ".learn-page .session-nav-next"
+          : ".learn-page .session-nav-prev"
+      );
+      if (!button || button.disabled) return;
+      event.preventDefault();
+      button.click();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [settingsOpen, answerWritingOpen, bookmarkOpen]);
+
   function openBookmarkSheet() {
     if (!session?.queue[session.index]) return;
     const wordId = session.queue[session.index].wordId;
