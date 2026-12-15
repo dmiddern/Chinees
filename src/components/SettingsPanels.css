@@ -2,11 +2,12 @@
 :root[data-tone-color-preference="off"] [data-tone-char]{color:inherit!important;-webkit-text-fill-color:currentColor!important}
 :root[data-tone-color-preference="off"] .tone-pinyin span{color:inherit!important}
 .tone-pinyin{font-size:calc(1em * var(--pinyin-scale,1))}
-.prompt-hanzi{font-size:calc(clamp(48px,calc(82cqw / var(--characters)),138px) * var(--hanzi-scale,1))!important}
-.answer-hanzi{font-size:calc(clamp(42px,calc(72cqw / var(--characters)),86px) * var(--hanzi-scale,1))!important}
-.sheet-hanzi{font-size:calc(clamp(48px,calc(84vw / var(--characters)),96px) * var(--hanzi-scale,1))!important}
 .word-hanzi{font-size:calc(30px * var(--hanzi-scale,1))!important}
 .sentence-practice-prompt.hanzi{font-size:calc(clamp(26px,6vw,36px) * var(--hanzi-scale,1))!important}
 .sentence-practice-answer-chinese{font-size:calc(clamp(23px,6vw,31px) * var(--hanzi-scale,1))!important}
 .examples-modal-hanzi{font-size:calc(clamp(21px,5vw,28px) * var(--hanzi-scale,1))!important}
 .article-example strong{font-size:calc(24px * var(--hanzi-scale,1))}.article-dialogue strong{font-size:calc(19px * var(--hanzi-scale,1))}.word-example strong{font-size:calc(18px * var(--hanzi-scale,1))}
+
+:root[data-tone-color-preference="off"] { --tone-1: currentColor; --tone-2: currentColor; --tone-3: currentColor; --tone-4: currentColor; --tone-5: currentColor; }
+.settings-advanced-details>summary{cursor:pointer;padding:14px;font-weight:650;font-size:14px}.settings-advanced-details[open]>summary{border-bottom:1px solid var(--border)}
+.settings-native .level-selector.left{flex-wrap:wrap;justify-content:flex-start;max-width:100%}.settings-native .level-selector.left button{flex:0 0 auto}

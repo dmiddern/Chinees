@@ -1,4 +1,5 @@
 import HanziWriter from "hanzi-writer";
+import { loadHanziPracticeSettings } from "./hanziPracticeSettings";
 const HANZI = /[\u3400-\u9fff]/;
 
 declare global {
@@ -43,6 +44,7 @@ function installQuiz(
 
     target.dataset.ready = "true";
     const size = measured;
+    const settings = loadHanziPracticeSettings();
     const missesPerStroke = new Map<number, number>();
 
     const writer = HanziWriter.create(target, character, {
@@ -54,7 +56,12 @@ function installQuiz(
       strokeColor: "#373534",
       radicalColor: "#a66a57",
       drawingColor: "#373534",
-      drawingWidth: 6,
+      drawingWidth: settings.drawingWidth,
+      strokeAnimationSpeed: settings.strokeAnimationSpeed,
+      strokeHighlightSpeed: settings.strokeHighlightSpeed,
+      strokeFadeDuration: settings.strokeFadeDuration,
+      delayBetweenStrokes: settings.delayBetweenStrokes,
+      delayBetweenLoops: settings.delayBetweenLoops,
       highlightColor: "#b06b55",
       highlightCompleteColor: "#39705d",
       charDataLoader: async (char) => {
@@ -71,18 +78,19 @@ function installQuiz(
     }
 
     writer.quiz({
-      showHintAfterMisses: 3,
-      highlightOnComplete: false,
-      leniency: 1.5,
-      acceptBackwardsStrokes: false,
+      showHintAfterMisses: settings.showHintAfterMisses,
+      markStrokeCorrectAfterMisses: settings.markStrokeCorrectAfterMisses,
+      highlightOnComplete: settings.highlightOnComplete,
+      leniency: settings.leniency,
+      quizStartStrokeNum: settings.quizStartStrokeNum,
+      acceptBackwardsStrokes: settings.acceptBackwardsStrokes,
       onMistake: (data) => {
         target.dataset.writingAttempted = "true";
         const count = (missesPerStroke.get(data.strokeNum) || 0) + 1;
         missesPerStroke.set(data.strokeNum, count);
         status.className = "stroke-quiz-status is-error";
-        status.textContent = count >= 3
-          ? "3/3 — hint getoond"
-          : `Niet juist — poging ${count}/3`;
+        const hint = settings.showHintAfterMisses;
+        status.textContent = hint && count >= hint ? "Hint getoond" : `Niet juist · poging ${count}${hint ? "/" + hint : ""}`;
       },
       onCorrectStroke: (data) => {
         target.dataset.writingAttempted = "true";

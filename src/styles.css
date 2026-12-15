@@ -424,7 +424,7 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 .flashcard:not(.revealed) { padding-bottom: clamp(96px, 22vw, 116px); }
 .card-instruction { position: absolute; top: clamp(16px, 4vw, 22px); left: 16px; right: 16px; color: var(--secondary); font-size: 12px; }
 .prompt-hanzi, .answer-hanzi { font-family: "Noto Serif SC", "Songti SC", serif; }
-.prompt-hanzi { max-width: 100%; font-size: clamp(48px, calc(82cqw / var(--characters)), 138px); line-height: 1.1; white-space: nowrap; }
+.prompt-hanzi { max-width: 100%; font-size:calc(clamp(48px, calc(82cqw / var(--characters)), 138px) * var(--hanzi-scale,1)); line-height: 1.1; white-space: nowrap; }
 .prompt-meaning { font-size: clamp(28px, 8vw, 42px); font-weight: 800; line-height: 1.2; max-width: 90%; }
 .prompt-mode-toggle { display: flex; gap: 4px; padding: 3px; margin: 34px 0 14px; border-radius: 11px; background: var(--surface); }
 .prompt-mode-toggle button { border: 0; border-radius: 8px; background: transparent; padding: 7px 10px; color: var(--secondary); font-size: 10px; font-weight: 800; cursor: pointer; }
@@ -449,7 +449,7 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 .reveal-button { position: absolute; left: clamp(14px, 4vw, 22px); right: clamp(14px, 4vw, 22px); bottom: clamp(14px, 4vw, 22px); width: auto; }
 .answer-block { width: 100%; animation: reveal .25s ease both; }
 @keyframes reveal { from { opacity: 0; transform: translateY(8px); } }
-.answer-hanzi { max-width: 100%; font-size: clamp(42px, calc(72cqw / var(--characters)), 86px); line-height: 1; white-space: nowrap; }
+.answer-hanzi { max-width: 100%; font-size:calc(clamp(42px, calc(72cqw / var(--characters)), 86px) * var(--hanzi-scale,1)); line-height: 1; white-space: nowrap; }
 .answer-pinyin { color: var(--accent-hover); font-size: 20px; font-weight: 750; margin-top: 12px; }
 .answer-meaning { font-size: 17px; font-weight: 700; margin-top: 8px; }
 .literal-meaning { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; color: var(--secondary); font-size: 12px; line-height: 1.5; margin: 15px auto 0; max-width: 420px; }
@@ -557,7 +557,7 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 .word-sheet { width: min(100%, 600px); max-height: 92vh; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--background); border-radius: 28px 28px 0 0; padding: clamp(22px, 5vw, 30px) clamp(16px, 5vw, 26px) calc(24px + env(safe-area-inset-bottom)); text-align: center; position: relative; animation: slide-up .25s ease both; }
 @keyframes slide-up { from { transform: translateY(40px); opacity: 0; } }
 .sheet-close { position: absolute; right: 18px; top: 18px; width: 38px; height: 38px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); font-size: 22px; cursor: pointer; }
-.sheet-hanzi { max-width: 100%; font-family: serif; font-size: clamp(48px, calc(84vw / var(--characters)), 96px); line-height: 1.1; margin-top: 20px; white-space: nowrap; }
+.sheet-hanzi { max-width: 100%; font-family: serif; font-size:calc(clamp(48px, calc(84vw / var(--characters)), 96px) * var(--hanzi-scale,1)); line-height: 1.1; margin-top: 20px; white-space: nowrap; }
 .sheet-pinyin { color: var(--accent-hover); font-weight: 800; font-size: 20px; }
 .sheet-meaning { font-size: 20px; font-weight: 800; margin-top: 8px; }
 .sheet-literal { text-align: left; }
@@ -1100,7 +1100,7 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
   width:100%;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;
 }
 .learn-page .flashcard-scroll .answer-hanzi{
-  font-size:clamp(54px, 10dvh, 90px);line-height:1.08;
+  font-size:calc(clamp(54px, 10dvh, 90px) * var(--hanzi-scale,1));line-height:1.08;
   margin:2px 0 0;
 }
 .learn-page .flashcard-scroll .answer-pronunciation{
@@ -1212,7 +1212,7 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 .learn-page .bookmark-new-list button:disabled{opacity:.45}
 @media(max-height:720px){
   .learn-page{gap:5px}
-  .learn-page .flashcard-scroll .answer-hanzi{font-size:clamp(48px,9dvh,72px)}
+  .learn-page .flashcard-scroll .answer-hanzi{font-size:calc(clamp(48px,9dvh,72px) * var(--hanzi-scale,1))}
   .learn-page .flashcard-scroll .word-example.compact{padding:6px 8px;margin-top:4px}
   .learn-page .practice-save-compact{padding:5px 8px}
 }
@@ -1700,9 +1700,9 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 .learn-page .flashcard-scroll .prompt-hanzi,.learn-page .flashcard-scroll .answer-hanzi,.word-sheet .sheet-hanzi{
   min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;flex-shrink:0;
 }
-.learn-page .flashcard-scroll .prompt-hanzi{font-size:clamp(32px,calc(82cqw / var(--characters, 1)),138px)}
-.learn-page .flashcard-scroll .answer-hanzi{font-size:clamp(32px,min(calc(92cqw / var(--characters, 1)),10dvh),90px)}
-@media(max-height:720px){.learn-page .flashcard-scroll .answer-hanzi{font-size:clamp(32px,min(calc(92cqw / var(--characters, 1)),9dvh),72px)}}
+.learn-page .flashcard-scroll .prompt-hanzi{font-size:calc(clamp(32px,calc(82cqw / var(--characters, 1)),138px) * var(--hanzi-scale,1))}
+.learn-page .flashcard-scroll .answer-hanzi{font-size:calc(clamp(32px,min(calc(92cqw / var(--characters, 1)),10dvh),90px) * var(--hanzi-scale,1))}
+@media(max-height:720px){.learn-page .flashcard-scroll .answer-hanzi{font-size:calc(clamp(32px,min(calc(92cqw / var(--characters, 1)),9dvh),72px) * var(--hanzi-scale,1))}}
 
 /* Configurable practice direction picker */
 .direction-picker{display:grid;gap:12px;min-width:0}.direction-picker fieldset{margin:0;padding:0;border:0;min-width:0}.direction-picker legend{font-weight:650;font-size:.88rem;margin-bottom:8px}.direction-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.direction-choice-grid button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px;border:1px solid var(--line,#777);border-radius:11px;background:var(--paper,transparent);color:inherit;font:inherit;cursor:pointer}.direction-choice-grid button[aria-pressed=true]{border-color:var(--accent,#b77e66);background:color-mix(in srgb,var(--accent,#b77e66) 16%,transparent);font-weight:700}.direction-choice-grid button span{font-size:.85em;color:var(--accent,#b77e66)}.direction-preview{text-align:center;font-weight:650;margin:0;overflow-wrap:anywhere}.flexible-prompt{display:grid;gap:10px;justify-items:center;min-width:0}.audio-prompt{display:flex;align-items:center;justify-content:center;gap:9px;min-height:50px;margin:12px 0}
