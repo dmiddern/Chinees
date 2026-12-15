@@ -2413,7 +2413,7 @@ function ChatGPTPromptSettings() {
   }
   return <div className="prompt-settings">
     <div className="settings-card prompt-settings-content">
-      <p>Pas de uitleg aan die je via ChatGPT of Kopieer bij elk woord opvraagt. De variabelen worden automatisch ingevuld.</p>
+      
       <div className="prompt-variable-list">
         {[
           ["{hanzi}", "Chinese karakters"], ["{pinyin}", "Uitspraak"], ["{betekenis}", "Betekenis"],
@@ -2423,11 +2423,11 @@ function ChatGPTPromptSettings() {
       <label className="prompt-editor-label" htmlFor="chatgpt-prompt-editor"><strong>Prompt</strong></label>
       <textarea id="chatgpt-prompt-editor" className="chatgpt-prompt-editor" value={draft} rows={14}
         onChange={event => { setDraft(event.target.value); setMessage(""); setError(false); }} />
-      {missingWord && <p className="prompt-setting-warning">Voeg de variabele {"{hanzi}"} toe, zodat ChatGPT weet welk woord je bedoelt.</p>}
+      {missingWord && <p className="prompt-setting-warning">{"{hanzi}"} is verplicht.</p>}
       <div className="prompt-settings-buttons">
         <button type="button" className="button primary-button" disabled={!dirty || !draft.trim() || missingWord} onClick={() => persist(draft)}>Opslaan</button>
         <button type="button" className="button secondary-button" disabled={draft === DEFAULT_WORD_PROMPT} onClick={() => {
-          setDraft(DEFAULT_WORD_PROMPT); setMessage("Standaardprompt geladen. Klik op Opslaan om te bevestigen."); setError(false);
+          setDraft(DEFAULT_WORD_PROMPT); setMessage("Standaardprompt geladen. Nog niet opgeslagen."); setError(false);
         }}>Standaard</button>
       </div>
       {message && <p role="status" className={error ? "prompt-setting-warning" : "prompt-setting-message"}>{message}</p>}
@@ -2437,7 +2437,7 @@ function ChatGPTPromptSettings() {
       </details>
       <a className="button secondary-button prompt-test-link" href={wordExplanationUrl(previewWord, draft)} target="_blank" rel="noopener noreferrer"
         onClick={event => { if (!draft.trim() || missingWord) event.preventDefault(); }} aria-disabled={!draft.trim() || missingWord}>Test in ChatGPT <MonoIcon name="external" size={16} /></a>
-      <p className="prompt-storage-note">Je prompt wordt lokaal op dit toestel bewaard.</p>
+      
     </div>
   </div>;
 }
@@ -2477,11 +2477,11 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
         {row("data", "data")}
         {row("about", "about")}
       </SettingsGroup>
-      <p className="settings-footnote">Voorkeuren worden op dit toestel bewaard.</p>
+      
     </>}
-    {screen === "levels" && <section className="settings-card"><p className="settings-footnote">Kies de niveaus waaruit je wilt leren. Minstens één niveau blijft actief.</p><div className="level-selector left">{hskLevels.map(level => <button type="button" key={level} aria-pressed={settings.levels.includes(level)} className={settings.levels.includes(level) ? "active" : ""} onClick={() => onToggleLevel(level)}>HSK {level}</button>)}</div></section>}
-    {screen === "daily" && <section className="settings-card"><label><span><strong>Woorden per daglijst</strong><small>{settings.dailyGoal}</small></span><input type="range" min="5" max="50" step="5" value={settings.dailyGoal} onChange={event => onChange({ dailyGoal: normalizeDailyGoal(Number(event.target.value)) })}/></label><p className="settings-footnote">Geldt voor nieuwe daglijsten. Bestaande lijsten blijven intact.</p></section>}
-    {screen === "practice" && <section className="settings-card"><p className="settings-footnote">Standaard oefenrichting voor nieuwe sessies. Je kunt tijdens het oefenen van richting wisselen.</p><div className="settings-choice-list">{directions.map(direction => <button type="button" key={direction} aria-pressed={settings.direction === direction} onClick={() => onChange({ direction })}>{directionLabels[direction] || direction}<span>{settings.direction === direction ? "✓" : ""}</span></button>)}</div></section>}
+    {screen === "levels" && <section className="settings-card"><div className="level-selector left">{hskLevels.map(level => <button type="button" key={level} aria-pressed={settings.levels.includes(level)} className={settings.levels.includes(level) ? "active" : ""} onClick={() => onToggleLevel(level)}>HSK {level}</button>)}</div></section>}
+    {screen === "daily" && <section className="settings-card"><label><span><strong>Woorden per daglijst</strong><small>{settings.dailyGoal}</small></span><input type="range" min="5" max="50" step="5" value={settings.dailyGoal} onChange={event => onChange({ dailyGoal: normalizeDailyGoal(Number(event.target.value)) })}/></label><p className="settings-footnote">Alleen voor nieuwe daglijsten.</p></section>}
+    {screen === "practice" && <section className="settings-card"><div className="settings-choice-list">{directions.map(direction => <button type="button" key={direction} aria-pressed={settings.direction === direction} onClick={() => onChange({ direction })}>{directionLabels[direction] || direction}<span>{settings.direction === direction ? "✓" : ""}</span></button>)}</div></section>}
     {screen === "theme" && <section className="settings-card settings-choice-list">{(["system","light","dark"] as const).map(item => <button type="button" key={item} aria-pressed={theme === item} onClick={() => onThemeChange(item)}>{{ system: "Volg systeeminstellingen", light: "Licht", dark: "Donker" }[item]}<span>{theme === item ? "✓" : ""}</span></button>)}</section>}
     {screen === "fonts" && <ChineseFontSettings value={settings.chineseFont} onChange={chineseFont => onChange({ chineseFont })} randomFonts={settings.randomFonts} onRandomFontsChange={randomFonts => onChange({ randomFonts })}/>}
     {screen === "size" && <section className="settings-card">
@@ -2490,12 +2490,12 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
       <label><span><strong>Pinyin</strong><small>{settings.pinyinScale}%</small></span><input type="range" min="80" max="140" step="10" value={settings.pinyinScale} onChange={event => onChange({ pinyinScale: Number(event.target.value) })}/></label>
       <button className="button secondary-button" type="button" onClick={() => onChange({ hanziScale: 100, pinyinScale: 100 })}>Standaardgrootte</button>
     </section>}
-    {screen === "tones" && <><SettingsGroup title="Visuele ondersteuning"><SettingsToggle label="Toonkleuren" description="Kleur per toon bij karakters en pinyin." checked={settings.toneColors} onChange={toneColors => onChange({ toneColors })}/><SettingsToggle label="Visuele toonhints" description="Tooncontour bij Chinese karakters." checked={settings.toneHints} onChange={toneHints => onChange({ toneHints })}/><SettingsToggle label="Natuurlijke uitspraak (sandhi)" description="Toon de gesproken tonen naast de oorspronkelijke tonen." checked={settings.showSandhi} onChange={showSandhi => onChange({ showSandhi })}/><p className="settings-footnote">De oorspronkelijke tonen blijven zichtbaar bij pinyin.</p></SettingsGroup><TonePaletteSettings value={settings.tonePalette} onChange={tonePalette => onChange({ tonePalette })} dark={theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches)} enabled={settings.toneColors}/></>}
+    {screen === "tones" && <><SettingsGroup title="Visuele ondersteuning"><SettingsToggle label="Toonkleuren" checked={settings.toneColors} onChange={toneColors => onChange({ toneColors })}/><SettingsToggle label="Visuele toonhints" checked={settings.toneHints} onChange={toneHints => onChange({ toneHints })}/><SettingsToggle label="Natuurlijke uitspraak (sandhi)" description="Gesproken tonen naast de oorspronkelijke." checked={settings.showSandhi} onChange={showSandhi => onChange({ showSandhi })}/></SettingsGroup><TonePaletteSettings value={settings.tonePalette} onChange={tonePalette => onChange({ tonePalette })} dark={theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches)} enabled={settings.toneColors}/></>}
     {screen === "audio" && <section className="settings-card"><label><span><strong>Uitspraaksnelheid</strong><small>{Math.round(settings.speechRate * 100)}%</small></span><input type="range" min="0.5" max="1" step="0.05" value={settings.speechRate} onChange={event => onChange({ speechRate: Number(event.target.value) })}/></label><button className="button secondary-button" type="button" onClick={() => speakMandarin("我爱学中文", settings.speechRate)}>▶ Voorbeeld beluisteren</button></section>}
     {screen === "writing" && <WritingSettings/>}
     {screen === "prompt" && <ChatGPTPromptSettings/>}
     {screen === "data" && <DataSettings words={words} onReset={onReset}/>}
-    {screen === "about" && <section className="settings-card"><h2>Chinees leren</h2><p>HSK 1 tot en met 9, volgens de nieuwe HSK-standaard.</p><p className="settings-footnote">Op iPhone: open in Safari, kies Delen en Zet op beginscherm. Op Android: kies App installeren in het browsermenu.</p><p className="settings-footnote">Versie: instellingen 2.0</p></section>}
+    {screen === "about" && <section className="settings-card"><h2>Chinees leren</h2><p>HSK 1 tot en met 9, volgens de nieuwe HSK-standaard.</p><details className="settings-advanced-details"><summary>App installeren</summary><p>iPhone: Safari → Delen → Zet op beginscherm.</p><p>Android: browsermenu → App installeren.</p></details><p className="settings-footnote">Gegevens en voorkeuren worden lokaal bewaard.</p></section>}
   </div>;
 }
 

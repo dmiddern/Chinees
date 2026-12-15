@@ -5,7 +5,7 @@ const CHINESE_FONTS = [
   { id: "default", name: "Standaard · Noto Serif SC", style: "Klassiek boekschrift · 宋体", family: "Noto Serif SC" },
   { id: "sans", name: "Noto Sans SC", style: "Strak modern drukschrift · 黑体", family: "Noto Sans SC" },
   { id: "wenkai", name: "LXGW WenKai GB", style: "Sierlijk, helder handschrift · 文楷", family: "LXGW WenKai GB" },
-  { id: "fangsong", name: "Zhuque Fangsong", style: "Fijn, elegant klassiek schrift · 仿宋", family: "Zhuque Fangsong" },
+  { id: "fangsong", name: "Zhuque Fangsong (bèta)", style: "Fijn, elegant klassiek schrift · 仿宋", family: "Zhuque Fangsong" },
   { id: "yozai", name: "Yozai", style: "Vriendelijk, natuurlijk handschrift", family: "Yozai" },
   { id: "kai", name: "Ma Shan Zheng", style: "Klassiek penseelschrift · 楷书", family: "Ma Shan Zheng" },
   { id: "xiaowei", name: "ZCOOL XiaoWei", style: "Elegant, decoratief drukschrift", family: "ZCOOL XiaoWei" },
@@ -76,9 +76,9 @@ export default function ChineseFontSettings({ value, onChange, randomFonts, onRa
   return (
     <div className="chinese-font-settings">
       <section className="settings-card chinese-font-content">
-        <p className="chinese-font-note">Kies hoe de Chinese karakters worden weergegeven. De keuze wordt automatisch bewaard op dit toestel.</p>
+        
         <label className="settings-sample-input"><strong>Voorbeeldtekst</strong><input value={sample} maxLength={70} onChange={event => setSample(event.target.value)} placeholder={SAMPLE}/></label>
-        <p className="settings-footnote">Vink minstens twee lettertypes aan om ze tijdens woordoefeningen af te wisselen. Zonder selectie blijft je vaste lettertype actief.</p>
+        <p className="settings-footnote">Afwisselen: selecteer minstens twee lettertypes.</p>
         {groups.map(group => <section key={group.title}><h3>{group.title}</h3><div className="chinese-font-options" role="group" aria-label={group.title}>
           {CHINESE_FONTS.filter(font => group.ids.includes(font.id)).map(font => <div key={font.id} className="settings-font-item">
             <button type="button" className="chinese-font-option" aria-pressed={value === font.id}
@@ -87,17 +87,17 @@ export default function ChineseFontSettings({ value, onChange, randomFonts, onRa
                 <strong>{font.name}</strong>
                 <span className="chinese-font-radio" aria-hidden="true">{value === font.id ? "●" : "○"}</span>
               </span>
-              <span className="chinese-font-description">{font.style}</span>
+              
               <span className="chinese-font-sample" lang="zh-CN" style={{ fontFamily: fontStack(font) }}>
                 {sample || SAMPLE}
-                {previewState[font.id] !== "ready" && <small lang="nl" style={{ display: "block", fontFamily: "system-ui, sans-serif", fontSize: 11 }}>{previewState[font.id] === "error" ? "Standaardweergave (laden mislukt)" : "Lettertype laden…"}</small>}
+                {previewState[font.id] !== "ready" && <small lang="nl" style={{ display: "block", fontFamily: "system-ui, sans-serif", fontSize: 11 }}>{previewState[font.id] === "error" ? "Laden mislukt" : "Lettertype laden…"}</small>}
               </span>
             </button>
             <label className="settings-font-random"><input type="checkbox" checked={randomFonts.includes(font.id)} onChange={event => onRandomFontsChange(event.target.checked ? [...randomFonts, font.id] : randomFonts.filter(id => id !== font.id))}/> Afwisselen</label>
           </div>)}
         </div></section>)}
         {randomFonts.length > 0 && <button type="button" className="button secondary-button" onClick={() => onRandomFontsChange([])}>Stop afwisselen</button>}
-        <p className="chinese-font-note">Lettertypes worden vanuit de app geladen. Zhuque Fangsong is een testversie. Bij ontbrekende karakters wordt een leesbaar standaardlettertype gebruikt. Schrijfvolgorde en toonkleuren blijven ongewijzigd.</p>
+        
       </section>
     </div>
   );

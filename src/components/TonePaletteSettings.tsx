@@ -36,17 +36,17 @@ function ToneRow({ tone, value, defaultColor, onChange, onReset, custom }: { ton
     <input className="settings-tone-hex" type="text" aria-label={"HEX-kleur voor " + label} aria-invalid={invalid} value={displayed} spellCheck={false} autoCorrect="off" autoCapitalize="characters" maxLength={7}
       onFocus={() => setDraft(value)} onChange={event => {const raw=event.target.value;setDraft(raw);const hex=normalizeHex(raw);if(hex)onChange(hex);}}
       onBlur={() => setDraft(null)} onKeyDown={event => {if(event.key==="Enter")event.currentTarget.blur();}}/>
-    {invalid && <p className="settings-tone-error">Gebruik zes hexadecimale tekens, bv. #00852B.</p>}
+    {invalid && <p className="settings-tone-error">Ongeldige HEX-code (bv. #00852B).</p>}
   </div>;
 }
 export default function TonePaletteSettings({ value, onChange, dark, enabled }: { value: TonePalette; onChange: (value: TonePalette) => void; dark: boolean; enabled: boolean }) {
   const defaults = dark ? darkDefaults : lightDefaults;
   const [generation,setGeneration]=useState(0);
   return <SettingsGroup title="Eigen toonkleuren">
-    <p className="settings-footnote">Tik op het kleurvak of vul rechtstreeks een HEX-code in. Een geldige code wordt meteen opgeslagen. Eigen kleuren gelden in beide thema's.</p>
-    {!enabled && <p className="settings-footnote">Toonkleuren staan uit. De voorbeelden blijven zichtbaar; zet toonkleuren aan om je palet toe te passen.</p>}
+    
+    {!enabled && <p className="settings-footnote">Toonkleuren staan uit.</p>}
     <div className="settings-tone-palette">{tones.map(tone => <ToneRow key={tone + ":" + generation} tone={tone} value={value[tone] ?? defaults[tone]} defaultColor={defaults[tone]} custom={Boolean(value[tone])} onChange={hex => onChange({...value,[tone]:hex})} onReset={() => {const next={...value};delete next[tone];onChange(next);}}/>)}</div>
     <button className="button secondary-button settings-tone-reset-all" type="button" onClick={() => {onChange({});setGeneration(generation+1);}}>Herstel alle standaardkleuren</button>
-    <p className="settings-footnote">Controleer voldoende contrast in zowel de lichte als de donkere modus. Zonder eigen kleur gebruikt de neutrale toon de gewone tekstkleur.</p>
+    <p className="settings-footnote">Eigen kleuren gelden in beide thema’s. Let op het contrast.</p>
   </SettingsGroup>;
 }
