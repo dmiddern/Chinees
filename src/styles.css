@@ -1706,3 +1706,7 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 
 /* Configurable practice direction picker */
 .direction-picker{display:grid;gap:12px;min-width:0}.direction-picker fieldset{margin:0;padding:0;border:0;min-width:0}.direction-picker legend{font-weight:650;font-size:.88rem;margin-bottom:8px}.direction-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.direction-choice-grid button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px;border:1px solid var(--line,#777);border-radius:11px;background:var(--paper,transparent);color:inherit;font:inherit;cursor:pointer}.direction-choice-grid button[aria-pressed=true]{border-color:var(--accent,#b77e66);background:color-mix(in srgb,var(--accent,#b77e66) 16%,transparent);font-weight:700}.direction-choice-grid button span{font-size:.85em;color:var(--accent,#b77e66)}.direction-preview{text-align:center;font-weight:650;margin:0;overflow-wrap:anywhere}.flexible-prompt{display:grid;gap:10px;justify-items:center;min-width:0}.audio-prompt{display:flex;align-items:center;justify-content:center;gap:9px;min-height:50px;margin:12px 0}
+
+/* Script switch: same touch target and pressed styling as the tone and ear icons. */
+.script-toggle-symbol{font-family:"PingFang SC","PingFang TC","Noto Sans CJK SC",system-ui,sans-serif;font-size:18px;font-weight:650;line-height:1;display:block}
+@media(max-width:360px){.learn-page .flashcard-meta .script-toggle-symbol{font-size:17px}}

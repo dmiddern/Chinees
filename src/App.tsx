@@ -11,7 +11,7 @@ import TonePaletteSettings, { normalizeTonePalette, applyTonePalette, type ToneP
 import { DEFAULT_WORD_PROMPT, loadWordPromptTemplate, saveWordPromptTemplate, wordExplanationPrompt, wordExplanationUrl } from "./lib/chatgptWord";
 import { createPortal, flushSync } from "react-dom";
 import { wordsData } from "./data/words";
-import { displayHanzi, displayWordHanzi, setScriptMode, scriptLang, toSimplified, type ScriptMode } from "./lib/scriptMode";
+import { displayHanzi, displayWordHanzi, setScriptMode, scriptLang, toSimplified, traditionalWord, type ScriptMode } from "./lib/scriptMode";
 import { literalGlosses } from "./data/literalGlosses";
 import { articleKinds, articleLevels, articleSources, articles, type Article, type ArticleKind, type ArticleLevel } from "./data/articles";
 import HanziPractice, { StrokeOrderPreview } from "./components/HanziPractice";
@@ -235,7 +235,14 @@ function App() {
 
   function updateSettings(patch: Partial<Settings>) {
     if (patch.scriptMode && patch.scriptMode !== settings.scriptMode) {
-      setLearningSession(current => current?.pendingPinyin?.writingMistakes && !current.revealed ? { ...current, pendingPinyin: { ...current.pendingPinyin, writingMistakes: undefined } } : current);
+      setLearningSession(current => {
+        if (!current?.pendingPinyin?.writingMistakes || current.revealed) return current;
+        const word = words.find(item => item.id === current.pendingPinyin?.answerWordId) ?? words.find(item => item.id === current.queue[current.index]?.wordId);
+        if (!word) return current;
+        const simplified = word.custom ? toSimplified(word.hanzi) : word.hanzi;
+        if (traditionalWord(word) === simplified) return current;
+        return { ...current, pendingPinyin: { ...current.pendingPinyin, writingMistakes: undefined } };
+      });
     }
     setSettings((current) => ({ ...current, ...patch }));
   }
@@ -358,6 +365,7 @@ function App() {
           <Learn
             onToneHintsChange={toneHints => updateSettings({ toneHints })}
             onSandhiChange={showSandhi => updateSettings({ showSandhi })}
+            onScriptModeChange={scriptMode => updateSettings({ scriptMode })}
             onSaveMistakes={(completed) => setCustomLists(current => saveMistakesAsList(current, sessionMistakes(completed)))}
             progress={progress}
             session={learningSession}
@@ -828,6 +836,15 @@ function SandhiSwitch({ enabled, onChange }: { enabled: boolean; onChange: (enab
   return <DisplayToggle label="Uitspraak" enabled={enabled} onChange={onChange} icon="pronunciation"/>;
 }
 
+function ScriptSwitch({ mode, onChange }: { mode: ScriptMode; onChange: (mode: ScriptMode) => void }) {
+  const traditional = mode === "traditional";
+  return <button type="button" className="display-toggle script-display-toggle" aria-label="Traditionele karakters" aria-pressed={traditional}
+    title={traditional ? "Traditioneel · wissel naar vereenvoudigd" : "Vereenvoudigd · wissel naar traditioneel"}
+    onClick={() => onChange(traditional ? "simplified" : "traditional")}>
+    <span className="display-toggle-pill"><span className="script-toggle-symbol" lang={traditional ? "zh-Hant" : "zh-Hans"} aria-hidden="true">{traditional ? "繁" : "简"}</span></span>
+  </button>;
+}
+
 function PracticeScoreCard({ score, unit = "woorden" }: { score: PracticeScore; unit?: "woorden" | "zinnen" }) {
   const segments = [
     { label: "Correct", value: score.correct, kind: "correct" },
@@ -864,6 +881,7 @@ function AnswerStatusItem({ label, status }: {label: string; status: AnswerStatu
 function Learn({
   onToneHintsChange,
   onSandhiChange,
+  onScriptModeChange,
   onSaveMistakes,
   progress,
   session,
@@ -876,6 +894,7 @@ function Learn({
 }: {
   onToneHintsChange: (enabled: boolean) => void;
   onSandhiChange: (enabled: boolean) => void;
+  onScriptModeChange: (mode: ScriptMode) => void;
   onSaveMistakes: (session: LearningSession) => void;
   progress: ProgressMap;
   session: LearningSession | null;
@@ -1265,6 +1284,7 @@ function Learn({
           <div className="display-controls" role="group" aria-label="Weergave">
             <ToneHintSwitch enabled={settings.toneHints} onChange={onToneHintsChange} disabled={(toneOnly || (flexible && (needsTone || needsPinyin))) && !session.revealed}/>
             <SandhiSwitch enabled={settings.showSandhi} onChange={onSandhiChange}/>
+            <ScriptSwitch mode={settings.scriptMode} onChange={onScriptModeChange}/>
           </div>
           <span className="flashcard-hsk-tag">{levelLabel(word.level, word.custom)}</span>
           <button className="card-bookmark-button" type="button" aria-label="Bewaren in lijst" title="Bewaren in lijst" aria-pressed={storedInLists} onClick={openBookmarkSheet}>
