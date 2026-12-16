@@ -845,6 +845,20 @@ function ScriptSwitch({ mode, onChange }: { mode: ScriptMode; onChange: (mode: S
   </button>;
 }
 
+type QuickFontMode = "normal" | "longcang" | "kuangcao";
+const quickFontCycle: QuickFontMode[] = ["normal", "longcang", "kuangcao"];
+const quickFontSymbols: Record<QuickFontMode, string> = { normal: "字", longcang: "行", kuangcao: "草" };
+
+function QuickFontSwitch({ mode, defaultFont, random, onChange }: { mode: QuickFontMode; defaultFont: ChineseFontId; random: boolean; onChange: (mode: QuickFontMode) => void }) {
+  const next = quickFontCycle[(quickFontCycle.indexOf(mode) + 1) % quickFontCycle.length];
+  const label = (value: QuickFontMode) => value === "normal" ? (random ? "Standaard (wisselend)" : fontLabel(defaultFont)) : fontLabel(value);
+  const note = mode === "kuangcao" ? " · traditionele kalligrafische vormen, ook bij vereenvoudigde invoer" : "";
+  const description = "Lettertype: " + label(mode) + note + ". Volgende: " + label(next);
+  return <button type="button" className="display-toggle quick-font-toggle" data-font-mode={mode} aria-label={description} title={description} onClick={() => onChange(next)}>
+    <span className="display-toggle-pill"><span className="script-toggle-symbol" lang="zh" aria-hidden="true">{quickFontSymbols[mode]}</span></span>
+  </button>;
+}
+
 function PracticeScoreCard({ score, unit = "woorden" }: { score: PracticeScore; unit?: "woorden" | "zinnen" }) {
   const segments = [
     { label: "Correct", value: score.correct, kind: "correct" },
@@ -905,6 +919,8 @@ function Learn({
   onSaveBookmarkChanges: (wordId: number, selectedIds: string[], pendingLists: CustomWordList[]) => void;
   onExit: () => void;
 }) {
+  const [quickFont, setQuickFont] = useState<QuickFontMode>("normal");
+  useEffect(() => { preloadChineseFonts(["longcang", "kuangcao"]); }, []);
   const pinyinInputRef = useRef<HTMLInputElement>(null);
   const meaningInputRef = useRef<HTMLInputElement>(null);
   function navigateWithInputFocus(action: () => void) {
@@ -1279,12 +1295,13 @@ function Learn({
         </button>
       </header>
 
-      <section style={settings.randomFonts.length > 1 ? { "--hanzi-font": exerciseFont(settings.randomFonts, exerciseKey(session)) } as React.CSSProperties : undefined} data-exercise-key={exerciseKey(session)} data-writing-hanzi={!session.revealed && needsWriting ? displayWordHanzi(word) : undefined} data-writing-completed={!session.revealed && combined && pending?.writingMistakes ? JSON.stringify(pending.writingMistakes) : undefined} className={`flashcard ${combined ? "combined-card" : ""} ${session.revealed ? "revealed" : ""}`}>
+      <section style={quickFont !== "normal" ? { "--hanzi-font": exerciseFont([quickFont], "") } as React.CSSProperties : settings.randomFonts.length > 1 ? { "--hanzi-font": exerciseFont(settings.randomFonts, exerciseKey(session)) } as React.CSSProperties : undefined} data-exercise-key={exerciseKey(session)} data-writing-hanzi={!session.revealed && needsWriting ? displayWordHanzi(word) : undefined} data-writing-completed={!session.revealed && combined && pending?.writingMistakes ? JSON.stringify(pending.writingMistakes) : undefined} className={`flashcard ${combined ? "combined-card" : ""} ${session.revealed ? "revealed" : ""}`}>
         <div className="flashcard-meta">
           <div className="display-controls" role="group" aria-label="Weergave">
             <ToneHintSwitch enabled={settings.toneHints} onChange={onToneHintsChange} disabled={(toneOnly || (flexible && (needsTone || needsPinyin))) && !session.revealed}/>
             <SandhiSwitch enabled={settings.showSandhi} onChange={onSandhiChange}/>
             <ScriptSwitch mode={settings.scriptMode} onChange={onScriptModeChange}/>
+            <QuickFontSwitch mode={quickFont} defaultFont={settings.chineseFont} random={settings.randomFonts.length > 1} onChange={setQuickFont}/>
           </div>
           <span className="flashcard-hsk-tag">{levelLabel(word.level, word.custom)}</span>
           <button className="card-bookmark-button" type="button" aria-label="Bewaren in lijst" title="Bewaren in lijst" aria-pressed={storedInLists} onClick={openBookmarkSheet}>
