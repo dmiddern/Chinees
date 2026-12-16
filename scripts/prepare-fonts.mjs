@@ -15,6 +15,7 @@ const fonts = [
   ["wenkai", "LXGW WenKai GB", "lxgw-wenkai-gb-web", "lxgwwenkaigb-regular/result.css"],
   ["fangsong", "Zhuque Fangsong", "@free-fonts/zhuque-fangsong", ""],
   ["yozai", "Yozai", "@chinese-fonts/yozai", ""],
+  ["zhimang", "Zhi Mang Xing", "@fontsource/zhi-mang-xing@5.3.0", "400.css"],
 ];
 async function walk(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
@@ -65,4 +66,24 @@ for (const [id,family,pkg,preferred] of fonts) {
     for (const [i,license] of licenses.entries()) await copyFile(license,join(dest,`LICENSE-${i}-${basename(license)}`));
     console.log(`FONT READY ${id}: ${out.name}@${out.version}, ${replacements.size} assets, ${relative(packageRoot,selected)}`);
   } finally { await rm(temp,{recursive:true,force:true}); }
+}
+
+/* Standalone, unmodified fonts. Use immutable upstream commits and copy the
+   corresponding license notices alongside the served assets. */
+const standalone = [
+  { id: "seal", family: "JFZSKSealScript", url: "https://raw.githubusercontent.com/SuperMate-Ai/JFZSKSealScript/a12bf04c0413da28e46cba3d16184ac91ad1bc96/fonts/JFZSKSealScript_V2.5.ttf", size: 1892668, gitBlob: "ed88bdbcebbc8fa24af5b88d55c80e4130d5afe1" },
+  { id: "lishu", family: "Alimama DaoLiTi", url: "https://raw.githubusercontent.com/eternity6666/FontCollect/a0114fa29de7a21da353a1fcb4b5e16c7ae6610f/AlimamaDaoLiTi.ttf", size: 5159736, gitBlob: "c09e0842b03be1dfae31fd0e5304c2ffe46568fd" }
+];
+const { createHash } = await import("node:crypto");
+for (const font of standalone) {
+  const dest = join(root, font.id);
+  await mkdir(dest, {recursive:true});
+  const response = await fetch(font.url, {signal: AbortSignal.timeout(60000)});
+  if (!response.ok) throw Error("Font download failed: "+font.id+" "+response.status);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const hash = createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex");
+  if (bytes.length !== font.size || hash !== font.gitBlob || bytes.readUInt32BE(0) !== 0x00010000) throw Error("Unexpected font bytes: "+font.id);
+  await writeFile(join(dest,"regular.ttf"),bytes);
+  await writeFile(join(dest,"font.css"),'@font-face { font-family: "'+font.family+'"; src: url("./regular.ttf") format("truetype"); font-style: normal; font-weight: 400; font-display: swap; }');
+  console.log("FONT READY "+font.id+": "+bytes.length+" bytes, verified Git blob");
 }

@@ -28,3 +28,5 @@
 .chinese-font-radio { flex-shrink: 0; color: var(--accent-hover); font-size: 17px; }
 .chinese-font-description { font-size: 11px; color: var(--secondary); line-height: 1.4; }
 .chinese-font-sample { display: block; font-size: clamp(20px, 5.5vw, 26px); font-weight: 400; line-height: 1.65; overflow-wrap: anywhere; }
+
+.chinese-font-group-description { margin: -4px 0 10px; font-size: 12px; line-height: 1.4; color: var(--secondary); }
