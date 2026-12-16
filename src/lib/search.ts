@@ -1,3 +1,4 @@
+import { toSimplified, traditionalWord } from "./scriptMode";
 import type { Word } from "../types";
 
 const DEFAULT_VISIBLE_LIMIT = 180;
@@ -21,6 +22,8 @@ function normalizedWords(value: string) {
 
 interface IndexedWord {
   hanzi: string;
+  traditional: string;
+  simplified: string;
   pinyin: string;
   meaning: string;
   pinyinWords: string[];
@@ -41,6 +44,8 @@ function indexWord(word: Word): IndexedWord {
 
   const indexed = {
     hanzi: normalizeSearch(word.hanzi),
+    traditional: normalizeSearch(traditionalWord(word)),
+    simplified: normalizeSearch(toSimplified(word.hanzi)),
     pinyin: normalizeSearch(word.pinyin),
     meaning: normalizeSearch(word.meaningNl),
     pinyinWords: normalizedWords(word.pinyin),
@@ -63,12 +68,15 @@ function searchScore(word: Word, query: SearchQuery) {
   const search = query.normalized;
   if (!search) return 0;
 
-  const { hanzi, pinyin, meaning, pinyinWords, dutchWords } = indexWord(word);
+  const { hanzi, traditional, simplified, pinyin, meaning, pinyinWords, dutchWords } = indexWord(word);
 
   if (query.searchesChinese) {
-    if (hanzi === search) return 3000;
-    if (hanzi.startsWith(search)) return 2700 - hanzi.length;
-    if (hanzi.includes(search)) return 2400 - hanzi.indexOf(search);
+    const normalized = normalizeSearch(toSimplified(search));
+    const forms = [hanzi,traditional,simplified];
+    if (hanzi === search || traditional === search) return 3000;
+    if (forms.some(form=>form===search||form===normalized)) return 2900;
+    if (forms.some(form=>form.startsWith(search)||form.startsWith(normalized))) return 2700-hanzi.length;
+    if (forms.some(form=>form.includes(search)||form.includes(normalized))) return 2400;
     return -1;
   }
 

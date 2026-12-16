@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import "./ChineseFontSettings.css";
+import { displayHanzi, scriptLang } from "../lib/scriptMode";
 
 const CHINESE_FONTS = [
   { id: "default", name: "Standaard · Noto Serif SC", style: "Klassiek boekschrift · 宋体", family: "Noto Serif SC" },
@@ -63,7 +64,7 @@ export function preloadChineseFonts(ids: ChineseFontId[]) { ids.forEach(id => { 
 export function exerciseFont(ids: ChineseFontId[], key: string) { let hash = 0; for (const char of key) hash = (Math.imul(31, hash) + char.charCodeAt(0)) >>> 0; return fontStack(CHINESE_FONTS.find(font => font.id === ids[hash % ids.length]) ?? CHINESE_FONTS[0]); }
 
 export default function ChineseFontSettings({ value, onChange, randomFonts, onRandomFontsChange }: { value: ChineseFontId; onChange: (value: ChineseFontId) => void; randomFonts: ChineseFontId[]; onRandomFontsChange: (value: ChineseFontId[]) => void }) {
-  const [sample, setSample] = useState(SAMPLE);
+  const [sample, setSample] = useState(() => displayHanzi(SAMPLE));
   const groups = [
     { title: "宋体 · sòngtǐ", description: "Klassiek drukschrift", difficulty: "Zeer goed leesbaar", ids: ["default","xiaowei"] },
     { title: "黑体 · hēitǐ", description: "Modern schreefloos drukschrift", difficulty: "Zeer goed leesbaar", ids: ["sans","qingke"] },
@@ -83,7 +84,7 @@ export default function ChineseFontSettings({ value, onChange, randomFonts, onRa
       setPreviewState(current => ({ ...current, [font.id]: "loading" }));
       void loadFont(font)
         .then(async () => {
-          if (document.fonts?.load) await document.fonts.load(`400 26px "${font.family}"`, SAMPLE);
+          if (document.fonts?.load) await document.fonts.load(`400 26px "${font.family}"`, displayHanzi(SAMPLE));
         })
         .then(() => setPreviewState(current => ({ ...current, [font.id]: "ready" })))
         .catch(() => setPreviewState(current => ({ ...current, [font.id]: "error" })));
@@ -93,7 +94,7 @@ export default function ChineseFontSettings({ value, onChange, randomFonts, onRa
     <div className="chinese-font-settings">
       <section className="settings-card chinese-font-content">
         
-        <label className="settings-sample-input"><strong>Voorbeeldtekst</strong><input value={sample} maxLength={70} onChange={event => setSample(event.target.value)} placeholder={SAMPLE}/></label>
+        <label className="settings-sample-input"><strong>Voorbeeldtekst</strong><input value={sample} maxLength={70} onChange={event => setSample(event.target.value)} placeholder={displayHanzi(SAMPLE)}/></label>
         <p className="settings-footnote">Afwisselen: selecteer minstens twee lettertypes. Historische en sterk cursieve stijlen zijn vooral bedoeld als kennismaking. Niet elk lettertype bevat alle HSK-karakters; ontbrekende karakters verschijnen in het standaardlettertype.</p>
         {groups.map(group => <section key={group.title}><h3>{group.title}</h3><p className="chinese-font-group-description">{group.description} · {group.difficulty}</p><div className="chinese-font-options" role="group" aria-label={group.title}>
           {CHINESE_FONTS.filter(font => group.ids.includes(font.id)).map(font => <div key={font.id} className="settings-font-item">
@@ -104,8 +105,8 @@ export default function ChineseFontSettings({ value, onChange, randomFonts, onRa
                 <span className="chinese-font-radio" aria-hidden="true">{value === font.id ? "●" : "○"}</span>
               </span>
               <span className="chinese-font-description">{font.style}</span>
-              <span className="chinese-font-sample" lang="zh-CN" style={{ fontFamily: fontStack(font) }}>
-                {sample || SAMPLE}
+              <span className="chinese-font-sample" lang={scriptLang()} style={{ fontFamily: fontStack(font) }}>
+                {sample || displayHanzi(SAMPLE)}
                 {previewState[font.id] !== "ready" && <small lang="nl" style={{ display: "block", fontFamily: "system-ui, sans-serif", fontSize: 11 }}>{previewState[font.id] === "error" ? "Laden mislukt" : "Lettertype laden…"}</small>}
               </span>
             </button>

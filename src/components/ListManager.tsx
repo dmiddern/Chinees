@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CustomWordList } from "../lib/customLists";
 import { loadCustomLists, saveCustomLists } from "../lib/customLists";
 import { addCustomWords, cleanImportedField, loadCustomWords, type NewCustomWord } from "../lib/customWords";
+import { displayWordHanzi, toSimplified, traditionalWord } from "../lib/scriptMode";
 import { searchWords } from "../lib/search";
 import type { Word } from "../types";
 import { listCollections, type ListCategory } from "../lib/listCollections";
@@ -37,7 +38,7 @@ function normalize(value: string) {
 }
 
 function resolveRows(text: string, words: Word[]) {
-  const byHanzi = new Map(words.map((word) => [word.hanzi.trim(), word.id]));
+  const byHanzi = new Map(words.flatMap((word) => [[word.hanzi.trim(), word.id] as const, [traditionalWord(word), word.id] as const, [toSimplified(word.hanzi), word.id] as const]));
   const byPinyin = new Map(words.map((word) => [normalize(word.pinyin), word.id]));
   const found = new Set<number>();
   const newWords: NewCustomWord[] = [];
@@ -45,7 +46,7 @@ function resolveRows(text: string, words: Word[]) {
 
   for (const cells of parseRows(text)) {
     const hanzi = cells.find((cell) => /[\u3400-\u9fff]/u.test(cell))?.trim();
-    const hanziId = hanzi ? byHanzi.get(hanzi) : undefined;
+    const hanziId = hanzi ? (byHanzi.get(hanzi) ?? byHanzi.get(toSimplified(hanzi))) : undefined;
     const pinyinId = cells.map((cell) => byPinyin.get(normalize(cell))).find((id): id is number => typeof id === "number");
     const existingId = hanziId ?? pinyinId;
     if (existingId !== undefined) {
@@ -138,7 +139,7 @@ export default function ListManager({
 
   function exportList() {
     if (!selected) return;
-    const rows = ["Chinees;Pinyin;Vertaling", ...selected.wordIds.map((id) => wordById.get(id)).filter((word): word is Word => Boolean(word)).map((word) => `"${word.hanzi}";"${word.pinyin}";"${word.meaningNl.replace(/"/g, '""')}"`)];
+    const rows = ["Chinees;Pinyin;Vertaling", ...selected.wordIds.map((id) => wordById.get(id)).filter((word): word is Word => Boolean(word)).map((word) => `"${displayWordHanzi(word)}";"${word.pinyin}";"${word.meaningNl.replace(/"/g, '""')}"`)];
     const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -232,14 +233,14 @@ export default function ListManager({
         <label className="search-box compact-list-search"><span aria-hidden="true">＋</span><input aria-label="Zoek een woord om toe te voegen" value={query} onChange={event => setQuery(event.target.value)} placeholder="Zoek een woord om toe te voegen" /></label>
         {query && <div className="list-search-results">{results.map(word => {
           const added = selected.wordIds.includes(word.id);
-          return <button key={word.id} aria-pressed={added} onClick={() => onToggleWord(selected.id, word.id)}><strong>{word.hanzi}</strong><span><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></span><small>{word.meaningNl}</small><b aria-hidden="true">{added ? "✓" : "＋"}</b></button>;
+          return <button key={word.id} aria-pressed={added} onClick={() => onToggleWord(selected.id, word.id)}><strong>{displayWordHanzi(word)}</strong><span><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></span><small>{word.meaningNl}</small><b aria-hidden="true">{added ? "✓" : "＋"}</b></button>;
         })}{!results.length && <p>Geen woorden gevonden. Je kunt nieuwe woorden importeren.</p>}</div>}
       </section>}
 
       {selectedWords.length > 0 ? <>
         <label className="search-box compact-list-search"><span aria-hidden="true">⌕</span><input aria-label="Zoek binnen deze lijst" value={filter} onChange={event => { setFilter(event.target.value); setVisibleCount(100); }} placeholder={`Zoek in ${selected.name}`} /></label>
         <p className="list-results-count" role="status">{filteredWords.length.toLocaleString("nl-BE")} {filteredWords.length === 1 ? "woord" : "woorden"}{filter && " gevonden"}</p>
-        <div className={`list-word-rows${editable ? "" : " list-word-rows-fixed"}`}>{filteredWords.slice(0, visibleCount).map(word => <div key={word.id}><strong>{word.hanzi}</strong><span><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></span><small>{word.meaningNl}</small>{editable && <button onClick={() => onToggleWord(selected.id, word.id)} aria-label={`Verwijder ${word.hanzi} uit de lijst`} title="Uit lijst verwijderen">×</button>}</div>)}</div>
+        <div className={`list-word-rows${editable ? "" : " list-word-rows-fixed"}`}>{filteredWords.slice(0, visibleCount).map(word => <div key={word.id}><strong>{displayWordHanzi(word)}</strong><span><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></span><small>{word.meaningNl}</small>{editable && <button onClick={() => onToggleWord(selected.id, word.id)} aria-label={`Verwijder ${displayWordHanzi(word)} uit de lijst`} title="Uit lijst verwijderen">×</button>}</div>)}</div>
         {!filteredWords.length && <p className="list-empty-message">Geen woorden gevonden. Probeer een andere zoekterm.</p>}
         {filteredWords.length > visibleCount && <button className="button list-load-more" onClick={() => setVisibleCount(count => count + 100)}>Meer woorden tonen <span>({Math.min(visibleCount, filteredWords.length)} van {filteredWords.length.toLocaleString("nl-BE")})</span></button>}
       </> : <p className="list-empty-message">Deze lijst is nog leeg.{isOwn ? " Zoek hierboven een woord of importeer je woordenlijst." : ""}</p>}

@@ -64,6 +64,7 @@ function installQuiz(
       delayBetweenLoops: settings.delayBetweenLoops,
       highlightColor: "#b06b55",
       highlightCompleteColor: "#39705d",
+      onLoadCharDataError: () => { status.className = "stroke-quiz-status is-error"; status.textContent = "Geen schrijfdata beschikbaar"; },
       charDataLoader: async (char) => {
         const response = await fetch(`/hanzi-data/${encodeURIComponent(char)}.json`);
         if (!response.ok) throw new Error(`Geen schrijfdata voor ${char}`);
@@ -124,7 +125,7 @@ function enhancePractice() {
     return;
   }
 
-  const wordKey = card.dataset.exerciseKey || hanzi;
+  const wordKey = (card.dataset.exerciseKey || "") + "|" + hanzi;
   const completedMistakes: number[] | undefined = card.dataset.writingCompleted !== undefined
     ? JSON.parse(card.dataset.writingCompleted)
     : undefined;

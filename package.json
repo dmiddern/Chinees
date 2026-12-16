@@ -5,12 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "npm run check:hsk1 && npm run check:hsk4 && npm run prepare:hanzi && npm run prepare:fonts && tsc -b && vite build",
+    "build": "npm run check:hsk1 && npm run check:hsk4 && npm run prepare:script && npm run prepare:hanzi && npm run prepare:fonts && tsc -b && vite build",
     "preview": "vite preview",
     "prepare:hanzi": "node scripts/prepare-hanzi-data.mjs",
     "check:hsk1": "node scripts/check-hsk1-examples.mjs",
     "check:hsk4": "node scripts/check-hsk4-translations.mjs",
-    "prepare:fonts": "node scripts/prepare-fonts.mjs"
+    "prepare:fonts": "node scripts/prepare-fonts.mjs",
+    "prepare:script": "node scripts/prepare-script.mjs",
+    "predev": "npm run prepare:script && npm run prepare:hanzi"
   },
   "dependencies": {
     "hanzi-writer": "3.7.3",

@@ -80,7 +80,7 @@ function exportEnhancedSelection(panel) {
 
   const lines = [
     ["Chinees", "Pinyin", "Vertaling"],
-    ...selectedWords.map((word) => [word.hanzi, word.pinyin, word.meaningNl]),
+    ...selectedWords.map((word) => [window.__chineesDisplayWord?.(word) ?? word.hanzi, word.pinyin, word.meaningNl]),
   ];
   const csv = `\uFEFF${lines.map((row) => row.map(csvCell).join(";")).join("\r\n")}`;
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });

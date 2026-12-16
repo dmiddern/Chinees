@@ -4,3 +4,6 @@ public/hanzi-data/
 *.tsbuildinfo
 .DS_Store
 .vercel/
+
+src/generated/opencc/
+public/licenses/opencc-js/

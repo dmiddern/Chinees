@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { toTraditional, traditionalWord } from "../src/lib/scriptCore.mjs";
 
 const root = process.cwd();
 const wordFiles = [
@@ -15,7 +16,17 @@ const wordFiles = [
 const words = (
   await Promise.all(wordFiles.map(async (file) => JSON.parse(await fs.readFile(path.join(root, "src/data", file), "utf8"))))
 ).flat();
-const characters = [...new Set(words.flatMap((word) => [...word.hanzi]).filter((character) => /[\u3400-\u9fff]/.test(character)))];
+const original = words.flatMap(word=>[...word.hanzi]);
+const traditional = words.flatMap(word=>[...traditionalWord(word)]);
+// Include the authored examples, grammar and dialogue characters as well.
+const dataDir=path.join(root,"src/data");
+const extra=[];
+for(const entry of await fs.readdir(dataDir,{withFileTypes:true})){
+  if(!entry.isFile()||!/\.(json|ts)$/.test(entry.name)||wordFiles.includes(entry.name)) continue;
+  const raw=await fs.readFile(path.join(dataDir,entry.name),"utf8");
+  for(const match of raw.matchAll(/[\u3400-\u9fff]+/gu)) extra.push(...match[0],...toTraditional(match[0]));
+}
+const characters=[...new Set([...original,...traditional,...extra].filter(character=>/[\u3400-\u9fff]/.test(character)))];
 const source = path.join(root, "node_modules/hanzi-writer-data");
 const destination = path.join(root, "public/hanzi-data");
 
@@ -69,4 +80,5 @@ for (const character of characters) {
   }
 }
 await fs.writeFile(path.join(destination, "recognition-index.json"), JSON.stringify(recognitionIndex));
-console.log(`Prepared ${copied} of ${characters.length} unique characters.`);
+await fs.writeFile(path.join(destination, "available.json"), JSON.stringify(recognitionIndex.map(item => item.character)));
+console.log(`Prepared ${copied} of ${characters.length} unique simplified/traditional characters.`);

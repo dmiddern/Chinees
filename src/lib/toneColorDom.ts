@@ -1,3 +1,4 @@
+import { displayWordHanzi, toSimplified } from "./scriptMode";
 import { basePinyin } from "./practiceDirections";
 import { wordsData } from "../data/words";
 import { loadCustomWords } from "./customWords";
@@ -95,7 +96,7 @@ function currentLearningWord(words: Word[]): Word | null {
 }
 
 function uniqueWordForHanzi(words: Word[], hanzi: string): Word | null {
-  const candidates = words.filter((word) => word.hanzi === hanzi);
+  const candidates = words.filter((word) => displayWordHanzi(word) === hanzi);
   if (!candidates.length) return null;
   const pronunciations = new Set(candidates.map((word) => word.pinyin.trim().toLocaleLowerCase()));
   return pronunciations.size === 1 ? candidates[0] : null;
@@ -113,7 +114,7 @@ function resetOldToneStyling(element: HTMLElement) {
 
 function paint(element: HTMLElement | null, hanzi: string, pinyin: string) {
   if (!element || element.closest('[data-tone-colors="off"]') || !PURE_HANZI.test(hanzi)) return;
-  pinyin = basePinyin(hanzi,pinyin);
+  pinyin = basePinyin(toSimplified(hanzi),pinyin);
   const tones = tonesFor(hanzi, pinyin);
   if (!tones) return;
 
@@ -203,13 +204,13 @@ function paintLearning(words: Word[]) {
       return;
     }
 
-    if (storedWord?.hanzi === hanzi) {
-      paint(element, storedWord.hanzi, storedWord.pinyin);
+    if (storedWord && displayWordHanzi(storedWord) === hanzi) {
+      paint(element, displayWordHanzi(storedWord), storedWord.pinyin);
       return;
     }
 
     const exactWord = uniqueWordForHanzi(words, hanzi);
-    if (exactWord) paint(element, exactWord.hanzi, exactWord.pinyin);
+    if (exactWord) paint(element, displayWordHanzi(exactWord), exactWord.pinyin);
   });
 }
 
@@ -231,7 +232,7 @@ function paintDailyHistory(words: Word[]) {
       preview.append(span);
 
       const word = uniqueWordForHanzi(words, hanzi);
-      if (word) paint(span, word.hanzi, word.pinyin);
+      if (word) paint(span, displayWordHanzi(word), word.pinyin);
     });
     preview.dataset.tonePreview = signature;
   });
@@ -270,9 +271,10 @@ function paintUniqueStandalone(words: Word[]) {
   words.forEach((word) => {
     const tones = tonesFor(word.hanzi, word.pinyin);
     if (!tones) return;
-    const set = patterns.get(word.hanzi) || new Set<string>();
+    const visible = displayWordHanzi(word);
+    const set = patterns.get(visible) || new Set<string>();
     set.add(`${word.pinyin}\u0000${tones.join("")}`);
-    patterns.set(word.hanzi, set);
+    patterns.set(visible, set);
   });
 
   document.querySelectorAll<HTMLElement>(".page strong, .page .today-word-hanzi, .page .daily-word-hanzi").forEach((element) => {

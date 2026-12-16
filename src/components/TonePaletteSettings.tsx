@@ -1,3 +1,4 @@
+import { displayHanzi, scriptLang } from "../lib/scriptMode";
 import { useState } from "react";
 import { SettingsGroup } from "./SettingsPanels";
 
@@ -29,7 +30,7 @@ function ToneRow({ tone, value, defaultColor, onChange, onReset, custom }: { ton
   const invalid = draft !== null && !normalizeHex(draft);
   const [label,hanzi,pinyin] = examples[tone];
   return <div className="settings-tone-row">
-    <div className="settings-tone-description"><strong>{label}</strong><span className="settings-tone-example" style={{ color: value }}><span lang="zh-CN">{hanzi}</span> <span>{pinyin}</span></span>
+    <div className="settings-tone-description"><strong>{label}</strong><span className="settings-tone-example" style={{ color: value }}><span lang={scriptLang()}>{displayHanzi(hanzi)}</span> <span>{pinyin}</span></span>
       {custom ? <button className="settings-tone-reset" type="button" onClick={() => {setDraft(null);onReset();}}>Herstel {defaultColor}</button> : <span className="settings-tone-preview-label">Standaard</span>}
     </div>
     <input className="settings-tone-picker" type="color" aria-label={"Kies kleur voor " + label} value={value} onChange={event => { setDraft(null); const hex = normalizeHex(event.target.value); if(hex)onChange(hex); }}/>

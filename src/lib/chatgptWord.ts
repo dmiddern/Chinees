@@ -1,3 +1,4 @@
+import { displayWordHanzi, getScriptMode } from "./scriptMode";
 import type { Word } from "../types";
 
 type PromptWord = Pick<Word, "hanzi" | "pinyin" | "meaningNl" | "level" | "custom">;
@@ -118,10 +119,11 @@ export function wordExplanationPrompt(word: PromptWord, template = loadWordPromp
     ? "Gebruik voornamelijk woordenschat en grammatica van " + level + " of lager (volgens het nieuwe HSK-systeem met niveaus 1 t/m 9). Markeer uitzonderlijke woorden boven dit niveau met hun HSK-niveau en vertaling, of vermeld het als het niveau onzeker is."
     : "Dit is een eigen woord zonder betrouwbaar vastgesteld HSK-niveau. Schat het passende HSK-niveau in, benoem die schatting en gebruik voornamelijk woordenschat en grammatica van dat niveau of lager. Markeer moeilijkere woorden en geef hun vertaling.";
   const values: Record<string, string> = {
-    hanzi: word.hanzi, pinyin: word.pinyin, betekenis: word.meaningNl,
+    hanzi: displayWordHanzi(word), pinyin: word.pinyin, betekenis: word.meaningNl,
     hsk: level ?? "eigen woord, geen vastgesteld HSK-niveau", niveauRegel: vocabularyRule,
   };
-  return template.replace(/\{(hanzi|pinyin|betekenis|hsk|niveauRegel)\}/g, (_, key: string) => values[key]);
+  const text = template.replace(/\{(hanzi|pinyin|betekenis|hsk|niveauRegel)\}/g, (_, key: string) => values[key]);
+  return getScriptMode() === "traditional" ? text + "\n\nSCHRIFTKEUZE: Gebruik in alle nieuwe Chinese voorbeelden en oefeningen traditionele karakters (繁體字). Vermeld vereenvoudigde vormen alleen bij vergelijking." : text;
 }
 
 export function wordExplanationUrl(word: PromptWord, template = loadWordPromptTemplate()): string {

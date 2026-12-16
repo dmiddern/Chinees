@@ -11,6 +11,7 @@ import TonePaletteSettings, { normalizeTonePalette, applyTonePalette, type ToneP
 import { DEFAULT_WORD_PROMPT, loadWordPromptTemplate, saveWordPromptTemplate, wordExplanationPrompt, wordExplanationUrl } from "./lib/chatgptWord";
 import { createPortal, flushSync } from "react-dom";
 import { wordsData } from "./data/words";
+import { displayHanzi, displayWordHanzi, setScriptMode, scriptLang, toSimplified, type ScriptMode } from "./lib/scriptMode";
 import { literalGlosses } from "./data/literalGlosses";
 import { articleKinds, articleLevels, articleSources, articles, type Article, type ArticleKind, type ArticleLevel } from "./data/articles";
 import HanziPractice, { StrokeOrderPreview } from "./components/HanziPractice";
@@ -31,6 +32,7 @@ type Tab = "home" | "learn" | "guide" | "words" | "lists" | "write" | "sentences
 
 interface Settings {
   chineseFont: ChineseFontId;
+  scriptMode: ScriptMode;
   hanziScale: number;
   pinyinScale: number;
   toneColors: boolean;
@@ -68,6 +70,7 @@ function literalMeaning(word: Word) {
 }
 const defaultSettings: Settings = {
   chineseFont: "default",
+  scriptMode: "simplified",
   hanziScale: 100,
   pinyinScale: 100,
   toneColors: true,
@@ -131,8 +134,9 @@ function App() {
   const [settings, setSettings] = useState<Settings>(() => {
     const stored = loadSettings(defaultSettings);
     const scale = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.min(140, Math.max(80, value)) : 100;
-    return { ...stored, dailyGoal: normalizeDailyGoal(stored.dailyGoal), chineseFont: normalizeChineseFont(stored.chineseFont), tonePalette: normalizeTonePalette(stored.tonePalette), hanziScale: scale(stored.hanziScale), pinyinScale: scale(stored.pinyinScale), randomFonts: Array.isArray(stored.randomFonts) ? [...new Set(stored.randomFonts.map(normalizeChineseFont))] : [] };
+    return { ...stored, scriptMode: stored.scriptMode === "traditional" ? "traditional" : "simplified", dailyGoal: normalizeDailyGoal(stored.dailyGoal), chineseFont: normalizeChineseFont(stored.chineseFont), tonePalette: normalizeTonePalette(stored.tonePalette), hanziScale: scale(stored.hanziScale), pinyinScale: scale(stored.pinyinScale), randomFonts: Array.isArray(stored.randomFonts) ? [...new Set(stored.randomFonts.map(normalizeChineseFont))] : [] };
   });
+  setScriptMode(settings.scriptMode);
   const [dailySets, setDailySets] = useState<DailySetMap>(() => loadDailySets());
   const [articleProgress, setArticleProgress] = useState<ArticleProgressMap>(() => loadArticleProgress());
   const [customLists, setCustomLists] = useState<CustomWordList[]>(() => loadCustomLists());
@@ -145,6 +149,7 @@ function App() {
   useEffect(() => saveProgress(progress), [progress]);
   useEffect(() => {
     saveSettings(settings);
+    document.documentElement.dataset.chineseScript = settings.scriptMode;
     applyChineseFont(settings.chineseFont);
     document.documentElement.style.setProperty("--hanzi-scale", String(settings.hanziScale / 100));
     document.documentElement.style.setProperty("--pinyin-scale", String(settings.pinyinScale / 100));
@@ -229,6 +234,9 @@ function App() {
   }, [progress, settings.levels]);
 
   function updateSettings(patch: Partial<Settings>) {
+    if (patch.scriptMode && patch.scriptMode !== settings.scriptMode) {
+      setLearningSession(current => current?.pendingPinyin?.writingMistakes && !current.revealed ? { ...current, pendingPinyin: { ...current.pendingPinyin, writingMistakes: undefined } } : current);
+    }
     setSettings((current) => ({ ...current, ...patch }));
   }
 
@@ -690,7 +698,7 @@ function Home({
                     <strong>{formatDailyDate(set.date)} · {new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit" }).format(new Date(set.createdAt))}</strong>
                     <small>{dayWords.length} woorden · HSK {set.levels.join(", ")}</small>
                   </span>
-                  <span className="daily-word-preview">{dayWords.slice(0, 5).map((word) => word.hanzi).join(" · ")}</span>
+                  <span className="daily-word-preview">{dayWords.slice(0, 5).map(displayWordHanzi).join(" · ")}</span>
                 </button>
                 <button className="daily-day-open" onClick={() => onOpenDay(set)} aria-label={`Bekijk ${formatDailyDate(set.date)}`}>
                   <span aria-hidden="true">›</span>
@@ -991,7 +999,7 @@ function Learn({
     const listener = (event: Event) => {
       const detail = (event as CustomEvent<{ key: string; mistakes: number[] }>).detail;
       if (!session || session.revealed || !detail || detail.key !== exerciseKey(session)) return;
-      const count = [...(words.find(word => word.id === (pending?.answerWordId ?? session.queue[session.index]?.wordId))?.hanzi || "")].filter(char => /[\u3400-\u9fff]/.test(char)).length;
+      const count = [...displayHanzi(words.find(word => word.id === (pending?.answerWordId ?? session.queue[session.index]?.wordId))?.hanzi || "")].filter(char => /[\u3400-\u9fff]/.test(char)).length;
       if (!Array.isArray(detail.mistakes) || detail.mistakes.length !== count) return;
       if (combined) {
         saveAnswerDraft(pinyinInput, detail.mistakes);
@@ -1109,7 +1117,7 @@ function Learn({
             const word = words.find(word => word.id === id);
             const labels = { meaning: "Betekenis opnieuw oefenen", combined: "Dubbel antwoord opnieuw oefenen", pinyin: "Pinyin fout", tone: "Toon fout", writing: "Tekenfouten", revealed: "Antwoord getoond", skipped: "Overgeslagen" };
             const reasons = [...new Set(mistakes.results.filter(result => result.wordId === id).map(result => labels[result.reason]))];
-            return <li key={id}><strong>{word?.hanzi}</strong><span>{word?.pinyin} · {word?.meaningNl}</span><small>{reasons.join(" · ")}</small></li>;
+            return <li key={id}><strong>{word ? displayWordHanzi(word) : ""}</strong><span>{word?.pinyin} · {word?.meaningNl}</span><small>{reasons.join(" · ")}</small></li>;
           })}</ul>
         </details> : <p className="completion-note">{score.unanswered ? "Geen geregistreerde fouten. Er zijn nog onbeantwoorde woorden." : "Geen fouten om opnieuw te oefenen."}</p>}
       </div>
@@ -1211,7 +1219,7 @@ function Learn({
     ? activeSession.date.slice("review:".length).split(",").filter(Boolean).length
     : null;
 
-  const hanziStyle = { "--characters": Math.max([...word.hanzi].length, 1) } as React.CSSProperties;
+  const hanziStyle = { "--characters": Math.max([...displayWordHanzi(word)].length, 1) } as React.CSSProperties;
   const promptMatches = matchingPromptWords(word, exercise.direction, words);
   const toneParts = toneOnly || separateTone ? toneExerciseParts(basePinyin(word.hanzi,word.pinyin)) : [];
   // Ignore older drafts whose syllable count was produced by the previous parser.
@@ -1252,7 +1260,7 @@ function Learn({
         </button>
       </header>
 
-      <section style={settings.randomFonts.length > 1 ? { "--hanzi-font": exerciseFont(settings.randomFonts, exerciseKey(session)) } as React.CSSProperties : undefined} data-exercise-key={exerciseKey(session)} data-writing-hanzi={!session.revealed && needsWriting ? word.hanzi : undefined} data-writing-completed={!session.revealed && combined && pending?.writingMistakes ? JSON.stringify(pending.writingMistakes) : undefined} className={`flashcard ${combined ? "combined-card" : ""} ${session.revealed ? "revealed" : ""}`}>
+      <section style={settings.randomFonts.length > 1 ? { "--hanzi-font": exerciseFont(settings.randomFonts, exerciseKey(session)) } as React.CSSProperties : undefined} data-exercise-key={exerciseKey(session)} data-writing-hanzi={!session.revealed && needsWriting ? displayWordHanzi(word) : undefined} data-writing-completed={!session.revealed && combined && pending?.writingMistakes ? JSON.stringify(pending.writingMistakes) : undefined} className={`flashcard ${combined ? "combined-card" : ""} ${session.revealed ? "revealed" : ""}`}>
         <div className="flashcard-meta">
           <div className="display-controls" role="group" aria-label="Weergave">
             <ToneHintSwitch enabled={settings.toneHints} onChange={onToneHintsChange} disabled={(toneOnly || (flexible && (needsTone || needsPinyin))) && !session.revealed}/>
@@ -1277,12 +1285,12 @@ function Learn({
               <p className="card-instruction">{directionLabels[exercise.direction]}</p>
               {flexible ? <div className="flexible-prompt" data-tone-colors={needsTone || needsPinyin ? "off" : undefined}>
                 {sources.includes("audio") && <button className="button secondary-button audio-prompt" type="button" onClick={() => setAudioFailed(!speakMandarin(word.hanzi, settings.speechRate))}><MonoIcon name="speaker" size={30}/> {audioFailed ? "Audio niet beschikbaar · probeer opnieuw" : "Opnieuw luisteren"}</button>}
-                {sources.includes("zh") && (session.promptMode === "strokes" ? <StrokeOrderPreview hanzi={word.hanzi}/> : <div className="prompt-hanzi" style={hanziStyle}>{word.hanzi}</div>)}
+                {sources.includes("zh") && (session.promptMode === "strokes" ? <StrokeOrderPreview hanzi={displayWordHanzi(word)}/> : <div className="prompt-hanzi" style={hanziStyle}>{displayWordHanzi(word)}</div>)}
                 {sources.includes("pinyin") && <div className="prompt-meaning" lang="zh-Latn">{needsTone ? basePinyin(word.hanzi,word.pinyin).normalize("NFD").replace(/[\u0300\u0301\u0304\u030c]/g,"").normalize("NFC").replace(/[0-5]/g,"") : <TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/>}</div>}
                 {sources.includes("nl") && <div className="prompt-meaning" lang="nl">{word.meaningNl}</div>}
               </div> : exercise.direction.startsWith("zh-")
-                ? (session.promptMode === "character" ? <div key={exercise.direction + String(settings.toneHints)} className="prompt-hanzi" data-tone-colors={toneOnly || (needsPinyin && !settings.toneHints) ? "off" : undefined} style={hanziStyle}>{word.hanzi}</div> : <StrokeOrderPreview hanzi={word.hanzi} />)
-                : <div className={"prompt-meaning" + (exercise.direction.startsWith("nl-") && (word.meaningNl.length > 42 || word.meaningNl.split(/\s+/).some(part => part.length > 18)) ? " long-prompt" : "")} lang={exercise.direction.startsWith("nl-") ? "nl" : "zh-Latn"}>{exercise.direction.startsWith("pinyin-") ? <TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/> : promptValue(word, exercise.direction)}</div>}
+                ? (session.promptMode === "character" ? <div key={exercise.direction + String(settings.toneHints)} className="prompt-hanzi" data-tone-colors={toneOnly || (needsPinyin && !settings.toneHints) ? "off" : undefined} style={hanziStyle}>{displayWordHanzi(word)}</div> : <StrokeOrderPreview hanzi={displayWordHanzi(word)} />)
+                : <div className={"prompt-meaning" + (exercise.direction.startsWith("nl-") && (word.meaningNl.length > 42 || word.meaningNl.split(/\s+/).some(part => part.length > 18)) ? " long-prompt" : "")} lang={exercise.direction.startsWith("nl-") ? "nl" : "zh-Latn"}>{exercise.direction.startsWith("pinyin-") ? <TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/> : displayHanzi(promptValue(word, exercise.direction))}</div>}
               {toneOnly && <div className="pinyin-answer-form" data-tone-colors="off">
                 {toneParts.length ? <>
                   {toneParts.map((part, index) => <div key={index}>
@@ -1359,15 +1367,15 @@ function Learn({
                 <p>Juiste antwoord: <b>{displayPinyinTones(feedback.expected)}</b></p>
                 {feedback.details.length > 0 && <details><summary>Toelichting</summary><ul>{feedback.details.map((detail,index) => <li key={index}>{detail}</li>)}</ul></details>}
               </section>}
-              {promptMatches.length > 1 && <details><summary>Geldige opgeslagen antwoorden</summary>{promptMatches.map(candidate => <p key={candidate.id}>{candidate.hanzi} · {candidate.pinyin} · {candidate.meaningNl}</p>)}</details>}
+              {promptMatches.length > 1 && <details><summary>Geldige opgeslagen antwoorden</summary>{promptMatches.map(candidate => <p key={candidate.id}>{displayWordHanzi(candidate)} · {candidate.pinyin} · {candidate.meaningNl}</p>)}</details>}
               {session.promptMode === "strokes"
-                ? <StrokeOrderPreview hanzi={word.hanzi} />
-                : <div className="answer-hanzi" style={hanziStyle}>{word.hanzi}</div>}
+                ? <StrokeOrderPreview hanzi={displayWordHanzi(word)} />
+                : <div className="answer-hanzi" style={hanziStyle}>{displayWordHanzi(word)}</div>}
               <div className="answer-pronunciation">
                 <span className="answer-pinyin"><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></span>
               </div>
               <div className="answer-meaning" lang="nl">{word.meaningNl}</div>
-              {showLiteral && <p className="answer-literal">Letterlijk: {literal}</p>}
+              {showLiteral && <p className="answer-literal">Letterlijk: {displayHanzi(literal)}</p>}
               <WordActions word={word} speechRate={settings.speechRate} onWrite={() => setAnswerWritingOpen(true)} />
             </div>
           )}
@@ -1385,10 +1393,10 @@ function Learn({
           <section className="session-sheet answer-writing-sheet" role="dialog" aria-modal="true" aria-labelledby="answer-writing-title" onClick={event => event.stopPropagation()}>
             <div className="session-sheet-handle" aria-hidden="true" />
             <div className="session-sheet-heading">
-              <h2 id="answer-writing-title">Schrijfwijze · {word.hanzi}</h2>
+              <h2 id="answer-writing-title">Schrijfwijze · {displayWordHanzi(word)}</h2>
               <button type="button" className="session-icon-button" aria-label="Sluiten" onClick={() => setAnswerWritingOpen(false)}>✕</button>
             </div>
-            <HanziPractice key={word.id} hanzi={word.hanzi} precision={settings.drawingPrecision} />
+            <HanziPractice key={word.id} hanzi={displayWordHanzi(word)} precision={settings.drawingPrecision} />
           </section>
         </div>
       )}
@@ -1406,7 +1414,7 @@ function Learn({
                 <button type="button" className="session-icon-button" aria-label="Terug zonder opslaan" title="Terug zonder opslaan" onClick={cancelBookmarkChanges}>✕</button>
               </div>
             </div>
-            <p className="session-sheet-label">Selecteer een of meerdere lijsten voor {word.hanzi}.</p>
+            <p className="session-sheet-label">Selecteer een of meerdere lijsten voor {displayWordHanzi(word)}.</p>
             <div className="bookmark-list-options">
               {[...lists, ...pendingBookmarkLists].map((list) => (
                 <label key={list.id}>
@@ -1703,8 +1711,8 @@ function SentencePractice({ speechRate, dailySets, showSandhi, onSandhiChange }:
           ) : current && (
             <>
               <p className="sentence-practice-question">{session.direction === "zh-nl" ? "Wat betekent deze zin?" : "Hoe zeg je dit in het Chinees?"}</p>
-              <div className={session.direction === "zh-nl" ? "sentence-practice-prompt hanzi" : "sentence-practice-prompt"} lang={session.direction === "zh-nl" ? "zh" : "nl"}>
-                {session.direction === "zh-nl" ? current.chinese : current.dutch}
+              <div className={session.direction === "zh-nl" ? "sentence-practice-prompt hanzi" : "sentence-practice-prompt"} lang={session.direction === "zh-nl" ? scriptLang() : "nl"}>
+                {session.direction === "zh-nl" ? displayHanzi(current.chinese) : current.dutch}
               </div>
               {session.direction === "zh-nl" && (
                 <button type="button" className="sentence-practice-audio" onClick={() => speakMandarin(current.chinese, speechRate)}>
@@ -1715,8 +1723,8 @@ function SentencePractice({ speechRate, dailySets, showSandhi, onSandhiChange }:
                 <button type="button" className="button primary-button full-button" onClick={() => setSession({ ...session, revealed: true })}>Toon het antwoord</button>
               ) : (
                 <div className="sentence-practice-answer">
-                  <div className="sentence-practice-answer-chinese" lang="zh">
-                    {[...current.chinese].map((char, index) => /[\u3400-\u9fff]/.test(char)
+                  <div className="sentence-practice-answer-chinese" lang={scriptLang()}>
+                    {[...displayHanzi(current.chinese)].map((char, index) => /[\u3400-\u9fff]/.test(char)
                       ? <button type="button" key={index} className="examples-character"
                           onClick={() => setWritingCharacter(char)} aria-label={`Bekijk schrijfvolgorde van ${char}`} style={{color:(() => { const tone = baseHanziTones(current.chinese,current.pinyin)?.[[...current.chinese.slice(0,index)].filter(c => /[\u3400-\u9fff]/.test(c)).length]; return tone && tone <= 5 ? "var(--tone-" + tone + ")" : undefined; })()}}>{char}</button>
                       : <span key={index}>{char}</span>)}
@@ -1733,7 +1741,7 @@ function SentencePractice({ speechRate, dailySets, showSandhi, onSandhiChange }:
                   </button>
                   {showDetails && (
                     <div className="sentence-practice-grammar">
-                      <p>{current.grammar}</p>{current.gloss && <small>{current.gloss}</small>}
+                      <p>{current.grammar && displayHanzi(current.grammar)}</p>{current.gloss && <small>{displayHanzi(current.gloss)}</small>}
                     </div>
                   )}
                   <div className="sentence-practice-rating" role="group" aria-label="Zelfbeoordeling">
@@ -1781,15 +1789,15 @@ function WordExampleCard({ word, speechRate }: { word: Word; speechRate: number 
   return (
     <>
       <button type="button" className="word-examples-action"
-        onClick={() => setOpen(true)} aria-label={`Voorbeelden voor ${word.hanzi} bekijken`} title="Voorbeeldzinnen">
+        onClick={() => setOpen(true)} aria-label={`Voorbeelden voor ${displayWordHanzi(word)} bekijken`} title="Voorbeeldzinnen">
         <MonoIcon name="words" size={22} /><span>Zinnen</span>
       </button>
       {open && createPortal(
         <div className="examples-modal-backdrop" onClick={() => { setWritingCharacter(null); setOpen(false); }}>
           <section className="examples-modal" role="dialog" aria-modal="true"
-            aria-label={`Voorbeelden voor ${word.hanzi}`} onClick={(event) => event.stopPropagation()}>
+            aria-label={`Voorbeelden voor ${displayWordHanzi(word)}`} onClick={(event) => event.stopPropagation()}>
             <header className="examples-modal-header">
-              <div><h2>Voorbeelden · {word.hanzi}</h2><span><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/> · {word.meaningNl}</span></div>
+              <div><h2>Voorbeelden · {displayWordHanzi(word)}</h2><span><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/> · {word.meaningNl}</span></div>
               <button type="button" onClick={() => { setWritingCharacter(null); setOpen(false); }} aria-label="Sluiten">×</button>
             </header>
             <div className="examples-modal-body">
@@ -1797,8 +1805,8 @@ function WordExampleCard({ word, speechRate }: { word: Word; speechRate: number 
                 <section className="examples-modal-item" key={`${example.chinese}-${index}`}>
                   {(example.meaning || examples.length > 1) && <div className="examples-modal-number">{example.meaning ?? `Betekenis of gebruik ${index + 1}`}{example.reading ? ` · ${example.reading}` : ""}</div>}
                   <div className="examples-modal-sentence">
-                    <div className="examples-modal-hanzi" lang="zh">
-                      {[...example.chinese].map((char, i) => /[\u3400-\u9fff]/.test(char)
+                    <div className="examples-modal-hanzi" lang={scriptLang()}>
+                      {[...displayHanzi(example.chinese)].map((char, i) => /[\u3400-\u9fff]/.test(char)
                         ? <button type="button" className="examples-character" key={i}
                             onClick={() => setWritingCharacter(char)} aria-label={`Bekijk schrijfvolgorde van ${char}`}
                             style={{ color: (() => { const tone = baseHanziTones(example.chinese,example.pinyin)?.[[...example.chinese.slice(0, i)].filter((c) => /[\u3400-\u9fff]/.test(c)).length] || example.toneNumbers?.[[...example.chinese.slice(0, i)].filter((c) => /[\u3400-\u9fff]/.test(c)).length]; return tone && tone <= 5 ? `var(--tone-${tone})` : undefined; })() }}>{char}</button>
@@ -1809,8 +1817,8 @@ function WordExampleCard({ word, speechRate }: { word: Word; speechRate: number 
                   </div>
                   <p className="examples-modal-pinyin"><TonePinyin hanzi={example.chinese} pinyin={example.pinyin}/></p>
                   <p className="examples-modal-translation">{example.dutch}</p>
-                  {example.gloss && <p className="examples-modal-gloss">{example.gloss}</p>}
-                  {example.grammar && <div className="examples-modal-grammar"><strong>Grammatica en gebruik</strong><p>{example.grammar}</p></div>}
+                  {example.gloss && <p className="examples-modal-gloss">{displayHanzi(example.gloss)}</p>}
+                  {example.grammar && <div className="examples-modal-grammar"><strong>Grammatica en gebruik</strong><p>{displayHanzi(example.grammar)}</p></div>}
                 </section>
               ))}
             </div>
@@ -1847,7 +1855,7 @@ function ArticleGuide({
   onPractice: (wordIds: number[], title: string) => void;
 }) {
   const [unknownCharacter, setUnknownCharacter] = useState<string | null>(null);
-  function linkedText(value: string) {
+  function linkedText(value: string, convert = false) {
     return value.split(/([\u3400-\u9fff]+)/g).flatMap<React.ReactNode>((part, index) => {
       if (!/^[\u3400-\u9fff]+$/.test(part)) return [part];
       const result: React.ReactNode[] = [];
@@ -1860,8 +1868,9 @@ function ArticleGuide({
           if (match) break;
         }
         const token = match ? match.hanzi : part[offset];
+        const visibleToken = convert ? displayHanzi(part).slice(offset, offset + token.length) : token;
         const entry = match;
-        result.push(<button type="button" className="examples-character" style={{font: "inherit", color: "inherit", padding: 0, display: "inline", textDecoration: "underline", lineHeight: 1, verticalAlign: "baseline"}} key={`${index}-${offset}`} onClick={() => entry ? onSelectWord(entry) : setUnknownCharacter(token)} aria-label={`Bekijk ${token}`}>{token}</button>);
+        result.push(<button type="button" className="examples-character" style={{font: "inherit", color: "inherit", padding: 0, display: "inline", textDecoration: "underline", lineHeight: 1, verticalAlign: "baseline"}} key={`${index}-${offset}`} onClick={() => entry ? onSelectWord(entry) : setUnknownCharacter(visibleToken)} aria-label={`Bekijk ${visibleToken}`}>{visibleToken}</button>);
         offset += token.length;
       }
       return result;
@@ -1911,7 +1920,7 @@ function ArticleGuide({
             <span>{selected.kind}</span>
             <span>{selected.minutes} min</span>
           </div>
-          <div className="article-title-character" aria-hidden="true">{selected.chineseTitle}</div>
+          <div className="article-title-character" aria-hidden="true">{displayHanzi(selected.chineseTitle)}</div>
           <p className="eyebrow">Onderwerp {selected.order} van {articles.length}</p>
           <h1>{selected.title}</h1>
           <label style={{display: "inline-flex", alignItems: "center", gap: 8, position: "relative", zIndex: 2, margin: "8px 0 12px", cursor: "pointer", fontSize: 14}}>
@@ -1955,7 +1964,7 @@ function ArticleGuide({
             {selected.examples.map((example) => (
               <div key={`${example.chinese}-${example.pinyin}`} className="article-example">
                 <div>
-                  <strong>{linkedText(example.chinese)}</strong>
+                  <strong>{linkedText(example.chinese, true)}</strong>
                   <span>{example.pinyin}</span>
                   <p>{example.dutch}</p>
                   {example.note && <small>{linkedText(example.note)}</small>}
@@ -2008,7 +2017,7 @@ function ArticleGuide({
                 <div key={`${line.speaker}-${index}`}>
                   <span>{line.speaker}</span>
                   <div>
-                    <strong>{linkedText(line.chinese)}</strong>
+                    <strong>{linkedText(line.chinese, true)}</strong>
                     <small>{line.pinyin}</small>
                     <p>{line.dutch}</p>
                   </div>
@@ -2079,8 +2088,8 @@ function ArticleGuide({
             </div>
             <div className="related-word-grid">
               {relatedWords.map((word) => (
-                <div key={word.id} role="button" tabIndex={0} aria-label={`Open woordkaart voor ${word.hanzi}`} onClick={() => onSelectWord(word)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelectWord(word); } }} style={{cursor: "pointer"}}>
-                  <strong style={{lineHeight: 1.4, overflow: "visible", textDecoration: "none"}}>{word.hanzi}</strong>
+                <div key={word.id} role="button" tabIndex={0} aria-label={`Open woordkaart voor ${displayWordHanzi(word)}`} onClick={() => onSelectWord(word)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelectWord(word); } }} style={{cursor: "pointer"}}>
+                  <strong style={{lineHeight: 1.4, overflow: "visible", textDecoration: "none"}}>{displayWordHanzi(word)}</strong>
                   <span>{word.pinyin}</span>
                   <small>{word.meaningNl}</small>
                 </div>
@@ -2106,7 +2115,7 @@ function ArticleGuide({
             </button>
           ) : <span />}
         </nav>
-        {unknownCharacter && createPortal(<div className="examples-modal-backdrop" onClick={() => setUnknownCharacter(null)}><section className="examples-writing-panel" role="dialog" aria-modal="true" aria-label={`Karakter ${unknownCharacter}`} onClick={event => event.stopPropagation()}><button type="button" className="examples-writing-close" onClick={() => setUnknownCharacter(null)} aria-label="Sluiten">×</button><h3>{unknownCharacter}</h3><p>{literalGlosses[unknownCharacter] || "Geen afzonderlijk woord in de woordenlijst."}</p><StrokeOrderPreview hanzi={unknownCharacter}/></section></div>, document.body)}
+        {unknownCharacter && createPortal(<div className="examples-modal-backdrop" onClick={() => setUnknownCharacter(null)}><section className="examples-writing-panel" role="dialog" aria-modal="true" aria-label={`Karakter ${unknownCharacter}`} onClick={event => event.stopPropagation()}><button type="button" className="examples-writing-close" onClick={() => setUnknownCharacter(null)} aria-label="Sluiten">×</button><h3>{unknownCharacter}</h3><p>{literalGlosses[toSimplified(unknownCharacter)] || "Geen afzonderlijk woord in de woordenlijst."}</p><StrokeOrderPreview hanzi={unknownCharacter}/></section></div>, document.body)}
       </article>
     );
   }
@@ -2181,7 +2190,7 @@ function ArticleGuide({
                 <button className={`article-tile ${index === 0 ? "next-topic" : ""}`} key={item.id} onClick={() => openArticle(item)}>
                   <span className="article-order">{String(item.order).padStart(2, "0")}</span>
                   <span className="article-kind">{item.kind}</span>
-                  <strong className="article-tile-hanzi">{item.chineseTitle}</strong>
+                  <strong className="article-tile-hanzi">{displayHanzi(item.chineseTitle)}</strong>
                   <h3>{item.title}</h3>
                   <p>{item.summary}</p>
                   <span className="article-tile-footer">
@@ -2206,7 +2215,7 @@ function ArticleGuide({
               <button className="article-tile understood" key={item.id} onClick={() => openArticle(item)}>
                 <span className="article-order">{String(item.order).padStart(2, "0")}</span>
                 <span className="article-kind">{item.kind}</span>
-                <strong className="article-tile-hanzi">{item.chineseTitle}</strong>
+                <strong className="article-tile-hanzi">{displayHanzi(item.chineseTitle)}</strong>
                 <h3>{item.title}</h3>
                 <p>{item.summary}</p>
                 <span className="article-tile-footer">
@@ -2310,14 +2319,14 @@ function WordList({
           return (
             <article className="word-row" key={word.id}>
               <button className="word-main" type="button" onClick={() => onSelect(word)}>
-                <span className="word-hanzi">{word.hanzi}</span>
+                <span className="word-hanzi">{displayWordHanzi(word)}</span>
                 <span className="word-info">
                   <strong><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/>{word.custom ? <span className="custom-word-mark" title="Eigen woord"> ⊕</span> : null}</strong>
                   <small>{word.meaningNl}</small>
-                  {showLiteral && <small className="literal-preview">Letterlijk: {literal}</small>}
+                  {showLiteral && <small className="literal-preview">Letterlijk: {displayHanzi(literal)}</small>}
                 </span>
               </button>
-              <button className="row-audio" type="button" onClick={() => onSpeak(word)} aria-label={`Uitspraak afspelen: ${word.hanzi}`} title="Uitspraak afspelen"><MonoIcon name="speaker" size={21} /></button>
+              <button className="row-audio" type="button" onClick={() => onSpeak(word)} aria-label={`Uitspraak afspelen: ${displayWordHanzi(word)}`} title="Uitspraak afspelen"><MonoIcon name="speaker" size={21} /></button>
             </article>
           );
         })}
@@ -2367,22 +2376,22 @@ function Writing({ words, initialWord, rate, drawingPrecision, onRate }: { words
         <div className="writing-results">
           {matches.map((item) => (
             <button key={item.id} onClick={() => { setWord(item); setQuery(""); }}>
-              <strong>{item.hanzi}</strong><span>{item.pinyin} · {item.meaningNl}</span>
+              <strong>{displayWordHanzi(item)}</strong><span>{item.pinyin} · {item.meaningNl}</span>
             </button>
           ))}
         </div>
       )}
       <div className="writing-word-heading">
         <div>
-          <strong>{word.hanzi}</strong>
+          <strong>{displayWordHanzi(word)}</strong>
           <span>{word.pinyin}</span>
           <small>{word.meaningNl}</small>
-          <small className="literal-preview">Letterlijk: {literalMeaning(word)}</small>
+          <small className="literal-preview">Letterlijk: {displayHanzi(literalMeaning(word))}</small>
         </div>
         <button className="audio-button compact" onClick={() => speakMandarin(word.hanzi, rate)}>◖))</button>
       </div>
       <HanziPractice
-        hanzi={word.hanzi}
+        hanzi={displayWordHanzi(word)}
         precision={drawingPrecision}
         onComplete={(mistakes) => onRate(word.id, mistakes <= 1)}
       />
@@ -2464,6 +2473,7 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
       </SettingsGroup>
       <SettingsGroup title="Weergave">
         {row("theme", "theme", themeName)}
+        <SettingsToggle label="Traditionele karakters" description={settings.scriptMode === "traditional" ? "繁體 · Traditioneel" : "简体 · Vereenvoudigd"} checked={settings.scriptMode === "traditional"} onChange={traditional => onChange({ scriptMode: traditional ? "traditional" : "simplified" })}/>
         {row("fonts", "font", settings.randomFonts.length > 1 ? "Wisselend" : fontLabel(settings.chineseFont))}
         {row("size", "size", settings.hanziScale + "% / " + settings.pinyinScale + "%")}
         {row("tones", "tones", settings.toneHints ? "Hints aan" : "Hints uit")}
@@ -2485,7 +2495,7 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
     {screen === "theme" && <section className="settings-card settings-choice-list">{(["system","light","dark"] as const).map(item => <button type="button" key={item} aria-pressed={theme === item} onClick={() => onThemeChange(item)}>{{ system: "Volg systeeminstellingen", light: "Licht", dark: "Donker" }[item]}<span>{theme === item ? "✓" : ""}</span></button>)}</section>}
     {screen === "fonts" && <ChineseFontSettings value={settings.chineseFont} onChange={chineseFont => onChange({ chineseFont })} randomFonts={settings.randomFonts} onRandomFontsChange={randomFonts => onChange({ randomFonts })}/>}
     {screen === "size" && <section className="settings-card">
-      <div className="settings-size-preview"><div className="settings-hanzi-example" lang="zh-CN">我爱学中文。</div><div className="settings-pinyin-example"><TonePinyin hanzi="我爱学中文" pinyin="wǒ ài xué zhōng wén"/></div></div>
+      <div className="settings-size-preview"><div className="settings-hanzi-example" lang={scriptLang()}>{displayHanzi("我爱学中文。")}</div><div className="settings-pinyin-example"><TonePinyin hanzi="我爱学中文" pinyin="wǒ ài xué zhōng wén"/></div></div>
       <label><span><strong>Chinese karakters</strong><small>{settings.hanziScale}%</small></span><input type="range" min="80" max="140" step="10" value={settings.hanziScale} onChange={event => onChange({ hanziScale: Number(event.target.value) })}/></label>
       <label><span><strong>Pinyin</strong><small>{settings.pinyinScale}%</small></span><input type="range" min="80" max="140" step="10" value={settings.pinyinScale} onChange={event => onChange({ pinyinScale: Number(event.target.value) })}/></label>
       <button className="button secondary-button" type="button" onClick={() => onChange({ hanziScale: 100, pinyinScale: 100 })}>Standaardgrootte</button>
@@ -2524,10 +2534,10 @@ function WordSheet({
       <article className="word-sheet" onClick={(event) => event.stopPropagation()}>
         <button className="sheet-close" onClick={onClose} aria-label="Sluiten">×</button>
         <span className="level-chip">{levelLabel(word.level)}</span>
-        <div className="sheet-hanzi" style={hanziStyle}>{word.hanzi}</div>
+        <div className="sheet-hanzi" style={hanziStyle}>{displayWordHanzi(word)}</div>
         <div className="sheet-pinyin"><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></div>
         <div className="sheet-meaning" lang="nl">{word.meaningNl}</div>
-        <div className="literal-meaning sheet-literal"><span>Letterlijk</span>{literalMeaning(word)}</div>
+        <div className="literal-meaning sheet-literal"><span>Letterlijk</span>{displayHanzi(literalMeaning(word))}</div>
         <p className="word-type">{word.wordType}</p>
         <WordActions word={word} speechRate={speechRate} onWrite={onWrite} />
         {lists.length > 0 && (
@@ -2573,7 +2583,7 @@ function WordActions({ word, speechRate, onWrite }: { word: Word; speechRate: nu
       <MonoIcon name="pencil" size={22} /><span>Schrijf</span>
     </button>
     <WordExampleCard key={word.id} word={word} speechRate={speechRate} />
-    <a className="sheet-wiktionary" href={`https://en.wiktionary.org/wiki/Special:Search?search=${encodeURIComponent(word.hanzi)}`} target="_blank" rel="noopener noreferrer" aria-label="Open Wiktionary">
+    <a className="sheet-wiktionary" href={`https://en.wiktionary.org/wiki/Special:Search?search=${encodeURIComponent(displayWordHanzi(word))}`} target="_blank" rel="noopener noreferrer" aria-label="Open Wiktionary">
       <MonoIcon name="external" size={22} /><span>Wiki</span>
     </a>
     <ChatGPTWordLink word={word} labelled />
@@ -2584,7 +2594,7 @@ function WordActions({ word, speechRate, onWrite }: { word: Word; speechRate: nu
 
 function ChatGPTWordLink({ word, labelled = false }: { word: Word; labelled?: boolean }) {
   return <a className="chatgpt-word-share" href={wordExplanationUrl(word)} target="_blank" rel="noopener noreferrer"
-    aria-label={`Vraag uitleg over ${word.hanzi} aan ChatGPT`} title="Uitleg in ChatGPT">
+    aria-label={`Vraag uitleg over ${displayWordHanzi(word)} aan ChatGPT`} title="Uitleg in ChatGPT">
     <MonoIcon name="share" size={labelled ? 22 : 21} />
     {labelled && <span>ChatGPT</span>}
   </a>;
@@ -2592,12 +2602,12 @@ function ChatGPTWordLink({ word, labelled = false }: { word: Word; labelled?: bo
 
 function CopyWord({ word }: { word: Word }) {
   const [copied, setCopied] = useState(false);
-  return <button type="button" className="chatgpt-copy-prompt" aria-label={copied ? `${word.hanzi} gekopieerd` : `Kopieer ${word.hanzi}`} title={copied ? "Woord gekopieerd" : "Kopieer Chinese karakters"} onClick={async () => {
+  return <button type="button" className="chatgpt-copy-prompt" aria-label={copied ? `${displayWordHanzi(word)} gekopieerd` : `Kopieer ${displayWordHanzi(word)}`} title={copied ? "Woord gekopieerd" : "Kopieer Chinese karakters"} onClick={async () => {
     try {
-      await navigator.clipboard.writeText(word.hanzi);
+      await navigator.clipboard.writeText(displayWordHanzi(word));
       setCopied(true);
     } catch {
-      window.prompt("Kopieer dit woord:", word.hanzi);
+      window.prompt("Kopieer dit woord:", displayWordHanzi(word));
     }
   }}><MonoIcon name={copied ? "save" : "copy"} size={22} /><span>Kopieer</span></button>;
 }
@@ -2635,7 +2645,7 @@ function DailySetSheet({
             const toneStyle = (tone: number) => ({ color: tone >= 1 && tone <= 5 ? `var(--tone-${tone})` : "var(--primary)" });
             return <div className="daily-set-row" key={word.id}><button onClick={() => onSelect(word)}>
               <span>{index + 1}</span>
-              <strong data-tone-colors="off">{[...word.hanzi].map((character, i) =>
+              <strong data-tone-colors="off">{[...displayWordHanzi(word)].map((character, i) =>
                 <span key={i} style={toneStyle(/[\u3400-\u9fff]/u.test(character) ? tones[characterIndex++] : 5)}>{character}</span>
               )}</strong>
               <span><b><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></b><small>{word.meaningNl}</small></span>

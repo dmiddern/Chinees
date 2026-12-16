@@ -1,3 +1,4 @@
+import { toSimplified } from "../lib/scriptMode";
 import { useEffect, useMemo, useRef, useState } from "react";
 import HanziWriter from "hanzi-writer";
 import radicalsData from "../data/radicals.json";
@@ -16,7 +17,8 @@ const chineseCharacters = (value: string) => [...value].filter((character) => /[
 const radicals = radicalsData as Record<string, { radical: string; meaning: string }>;
 
 function radicalDescription(character: string) {
-  const info = radicals[character];
+  const info = radicals[character] || radicals[toSimplified(character)];
+  if (!radicals[character]) return "Radicaalgegevens voor dit karakter niet beschikbaar.";
   if (!info) return "Radicaalgegevens niet beschikbaar.";
   const meaning = radicalMeanings[info.radical] || literalGlosses[info.radical] || info.meaning.split(";")[0];
   return `Radicaal: ${info.radical} · ${meaning}`;
@@ -68,6 +70,7 @@ export function StrokeOrderPreview({ hanzi }: { hanzi: string }) {
       return [HanziWriter.create(target, character, {
         ...writerOptions(132),
         showCharacter: false,
+        onLoadCharDataError: () => { target.textContent = character + " · geen streekdata"; },
       })];
     });
     const frame = window.requestAnimationFrame(play);
@@ -94,7 +97,7 @@ export function StrokeOrderPreview({ hanzi }: { hanzi: string }) {
 export default function HanziPractice({ hanzi, onComplete }: Props) {
   const characters = useMemo(() => chineseCharacters(hanzi), [hanzi]);
   const [characterIndex, setCharacterIndex] = useState(0);
-  const [mode, setMode] = useState<"ready" | "animating" | "quiz" | "complete">("ready");
+  const [mode, setMode] = useState<"ready" | "animating" | "quiz" | "complete" | "unavailable">("ready");
   const [mistakes, setMistakes] = useState(0);
   const targetRef = useRef<HTMLDivElement>(null);
   const writerRef = useRef<HanziWriter | null>(null);
@@ -113,6 +116,7 @@ export default function HanziPractice({ hanzi, onComplete }: Props) {
 
     const writer = HanziWriter.create(targetRef.current, character, {
       ...writerOptions(WRITER_SIZE),
+      onLoadCharDataError: () => { setMode("unavailable"); writerRef.current = null; },
     });
     writerRef.current = writer;
 
@@ -193,6 +197,7 @@ export default function HanziPractice({ hanzi, onComplete }: Props) {
       <p className="radical-legend"><span /> {radicalDescription(character)}</p>
 
       <div className="writer-status" aria-live="polite">
+        {mode === "unavailable" && "Geen schrijfdata voor dit karakter beschikbaar."}
         {mode === "ready" && "Bekijk de volgorde of probeer het zelf."}
         {mode === "animating" && "De streekvolgorde wordt afgespeeld…"}
         {mode === "quiz" && `Teken met je vinger. ${mistakes ? `${mistakes} fout${mistakes === 1 ? "" : "en"}.` : ""}`}
@@ -200,10 +205,10 @@ export default function HanziPractice({ hanzi, onComplete }: Props) {
       </div>
 
       <div className="writer-actions">
-        <button className="button secondary-button" onClick={animate}>
+        <button className="button secondary-button" onClick={animate} disabled={mode === "unavailable"}>
           <span aria-hidden="true">▶</span> Stroke order
         </button>
-        <button className="button primary-button" onClick={startQuiz}>
+        <button className="button primary-button" onClick={startQuiz} disabled={mode === "unavailable"}>
           {mode === "complete" ? "Opnieuw schrijven" : "Zelf schrijven"}
         </button>
       </div>
