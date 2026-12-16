@@ -1,8 +1,6 @@
 import { exerciseKey, writingIsAccepted, recordPracticeResult, sessionScore, sessionMistakes, saveLastMistakes, loadLastMistakes, type PracticeScore, type ResultReason, type PracticeResult } from "./lib/practiceResults";
 import { applyPinyinTone, applyPinyinUmlaut } from "./lib/pinyinInput";
 import TonePinyin from "./components/TonePinyin";
-import SoundTraining from "./components/SoundTraining";
-import { ingestSoundMistakes } from "./lib/soundTraining";
 import { acceptedWordPinyin, baseHanziTones, basePinyin, formLabels, answerLabels, promptForms, availableAnswers, directionParts, makeDirection, isFlexible, checkSpelling, checkTones, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones, dailyHanziTones } from "./lib/practiceDirections";
 import type { PromptForm, AnswerForm } from "./lib/practiceDirections";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -30,7 +28,7 @@ import { speakMandarin } from "./lib/speech";
 import { curatedExamplesForWord, examplesForWord } from "./lib/wordExamples";
 import type { Direction, HskLevel, ProgressMap, Skill, Word } from "./types";
 
-type Tab = "home" | "sound" | "learn" | "guide" | "words" | "lists" | "write" | "sentences" | "settings";
+type Tab = "home" | "learn" | "guide" | "words" | "lists" | "write" | "sentences" | "settings";
 
 interface Settings {
   chineseFont: ChineseFontId;
@@ -197,11 +195,6 @@ function App() {
     () => (todaySet?.wordIds || []).map((id) => words.find((word) => word.id === id)).filter((word): word is Word => Boolean(word)),
     [todaySet],
   );
-  const studiedIds = useMemo(() => [...new Set(Object.values(dailySets).flatMap(set => set.wordIds))], [dailySets]);
-  useEffect(() => {
-    const ids = new Set([...studiedIds, ...Object.keys(progress).map(Number), ...(learningSession?.wordIds || [])]);
-    ingestSoundMistakes(learningSession, words.filter(word => ids.has(word.id)));
-  }, [learningSession, studiedIds, progress]);
   const dailyHistory = useMemo(
     () => Object.values(dailySets).sort((a, b) => b.createdAt - a.createdAt),
     [dailySets],
@@ -325,7 +318,7 @@ function App() {
 
   return (
     <div className="app-shell" data-app-theme={effectiveTheme}>
-      {tab !== "learn" && tab !== "sound" && tab !== "words" && <header className="topbar">
+      {tab !== "learn" && tab !== "words" && <header className="topbar">
         <button className="brand" onClick={() => setTab("home")} aria-label="Ga naar vandaag">
           <span className="brand-mark">中</span>
           <span>
@@ -364,7 +357,6 @@ function App() {
               setSelectedDay(current => current && selected.has(current) ? null : current);
             }}
             onWrite={() => setTab("write")}
-            onSound={() => setTab("sound")}
             onToggleLevel={toggleLevel}
             onOpenDay={setSelectedDay}
           />
@@ -402,7 +394,6 @@ function App() {
             onExit={() => setTab("home")}
           />
         )}
-        {tab === "sound" && <SoundTraining words={words} progress={progress} levels={settings.levels} studiedIds={studiedIds} todayIds={todaySet?.wordIds || []} speechRate={settings.speechRate} toneColors={settings.toneColors} toneHints={settings.toneHints} onToneHintsChange={toneHints => updateSettings({toneHints})} onExit={() => setTab("home")} />}
         {tab === "sentences" && <SentencePractice speechRate={settings.speechRate} dailySets={dailySets} showSandhi={settings.showSandhi} onSandhiChange={showSandhi => updateSettings({ showSandhi })} />}
         {tab === "guide" && (
           <ArticleGuide
@@ -468,15 +459,13 @@ function App() {
                 setArticleProgress({});
                 setLearningSession(null);
                 clearDailySets();
-                 localStorage.removeItem("chinees.sound-history.v1");
-                 localStorage.removeItem("chinees.sound-run.v1");
               }
             }}
           />
         )}
       </main>
 
-      {tab !== "learn" && tab !== "sound" && <nav className="bottom-nav" aria-label="Hoofdnavigatie">
+      {tab !== "learn" && <nav className="bottom-nav" aria-label="Hoofdnavigatie">
         {navItems.map((item) => (
           <button
             key={item.id}
@@ -546,7 +535,6 @@ function Home({
   onPracticeDays,
   onDeleteDays,
   onWrite,
-  onSound,
   onToggleLevel,
   onOpenDay,
 }: {
@@ -564,7 +552,6 @@ function Home({
   onPracticeDays: (sets: DailySet[], direction: Direction) => void;
   onDeleteDays: (sets: DailySet[]) => void;
   onWrite: () => void;
-  onSound: () => void;
   onToggleLevel: (level: HskLevel) => void;
   onOpenDay: (set: DailySet) => void;
 }) {
@@ -675,7 +662,6 @@ function Home({
           </div>
         )}
         <button className="text-button" onClick={onWrite}>Of oefen eerst je schrijfwijze</button>
-        <button className="sound-entry" onClick={onSound}><MonoIcon name="speaker" /><strong>Klanktraining</strong><span aria-hidden="true">›</span></button>
       </section>
 
       <section className="stats-grid" aria-label="Voortgang">
