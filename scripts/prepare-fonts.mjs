@@ -87,3 +87,43 @@ for (const font of standalone) {
   await writeFile(join(dest,"font.css"),'@font-face { font-family: "'+font.family+'"; src: url("./regular.ttf") format("truetype"); font-style: normal; font-weight: 400; font-display: swap; }');
   console.log("FONT READY "+font.id+": "+bytes.length+" bytes, verified Git blob");
 }
+
+/* CaoShu Simp2Trad, mikhailcai / LXGW. Mirror the documented webfont
+   distribution into the app; only accept font-face rules and WOFF2 assets. */
+{
+  const source = new URL("https://fontsapi.zeoseven.com/107/main/result.css");
+  const dest = join(root, "kuangcao");
+  await mkdir(dest,{recursive:true});
+  const response = await fetch(source, {signal: AbortSignal.timeout(30000)});
+  if (!response.ok) throw Error("Kuangcao CSS download: "+response.status);
+  const css = await response.text();
+  const rules = css.match(/@font-face\s*\{[^{}]*\}/gi) || [];
+  if (!rules.length) throw Error("Kuangcao: no font-face rules");
+  const assets = new Map();
+  const localRules = rules.map(rule => {
+    const urls = [...rule.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g)];
+    if (!urls.length) throw Error("Kuangcao: missing font source");
+    const sources = urls.map(match => {
+      const url = new URL(match[2].trim(), response.url || source.href);
+      if (url.protocol !== "https:" || !/(^|\.)zeoseven\.com$/i.test(url.hostname) || !/\.woff2$/i.test(url.pathname)) throw Error("Unexpected Kuangcao source: "+url.href);
+      if (!assets.has(url.href)) assets.set(url.href, "part-"+assets.size+".woff2");
+      return 'url("./'+assets.get(url.href)+'") format("woff2")';
+    });
+    const unicode = rule.match(/unicode-range\s*:\s*([^;}]+)/i)?.[1]?.trim();
+    if (unicode && !/^(?:U\+[0-9A-F?]+(?:-[0-9A-F]+)?\s*,?\s*)+$/i.test(unicode)) throw Error("Invalid unicode range");
+    return '@font-face{font-family:"CaoShu Simp2Trad";font-style:normal;font-weight:400;font-display:swap;src:'+sources.join(",")+';'+(unicode?'unicode-range:'+unicode+';':'')+'}';
+  });
+  const pending = [...assets.entries()];
+  if (!pending.length || pending.length>1000) throw Error("Unexpected Kuangcao asset count");
+  let total=0;
+  for(let i=0;i<pending.length;i+=12) await Promise.all(pending.slice(i,i+12).map(async ([url,name]) => {
+    const res=await fetch(url,{signal:AbortSignal.timeout(30000)});
+    if(!res.ok) throw Error("Kuangcao font download: "+res.status);
+    const bytes=Buffer.from(await res.arrayBuffer());
+    if(bytes.length<48||bytes.length>25*1024*1024||bytes.toString("ascii",0,4)!=="wOF2") throw Error("Invalid Kuangcao WOFF2");
+    total+=bytes.length;
+    await writeFile(join(dest,name),bytes);
+  }));
+  await writeFile(join(dest,"font.css"),localRules.join("\n"));
+  console.log("FONT READY kuangcao: "+assets.size+" WOFF2 assets, "+total+" bytes");
+}

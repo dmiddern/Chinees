@@ -1,0 +1,8 @@
+CaoShu Simp2Trad (草书 简入繁出), version 1.00
+Original designer: mikhailcai. Simplified-character mapping: LXGW (落霞孤鹜).
+Based on the calligraphy of Sun Guoting.
+The original author is reported to have waived copyright and permitted free use; Maoken's explanatory license notes specifically include embedding in software and apps. No formal standardized license has been identified.
+Source and author statement reference: https://www.maoken.com/freefonts/10811.html
+Webfont distribution, listed as public domain: https://fonts.zeoseven.com/items/107/
+Web assets: https://fontsapi.zeoseven.com/107/main/result.css
+Font conversion/distribution: ZeoSeven Fonts. This notice records provenance and is not a new license grant.

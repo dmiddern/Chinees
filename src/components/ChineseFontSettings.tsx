@@ -13,6 +13,7 @@ const CHINESE_FONTS = [
   { id: "qingke", name: "ZCOOL QingKe HuangYou", style: "Geometrisch en hoekig", family: "ZCOOL QingKe HuangYou" },
   { id: "longcang", name: "Long Cang", style: "Los, expressief handschrift", family: "Long Cang" },
   { id: "liujian", name: "Liu Jian Mao Cao", style: "Snelle, cursieve kalligrafie", family: "Liu Jian Mao Cao" },
+  { id: "kuangcao", name: "CaoShu Simp2Trad · 草书", style: "Expressieve cursieve kalligrafie naar Sun Guoting, door mikhailcai / LXGW. Vereenvoudigde invoer, traditionele schriftvormen.", family: "CaoShu Simp2Trad" },
   { id: "zhimang", name: "Zhi Mang Xing · 志莽行书", style: "Traditioneel vloeiend penseelschrift", family: "Zhi Mang Xing" },
   { id: "lishu", name: "Alimama DaoLiTi · 阿里妈妈刀隶体", style: "Modern lettertype tussen kanselarijschrift en regulier schrift; © Alibaba", family: "Alimama DaoLiTi" },
   { id: "seal", name: "Jingfeng Zhongshan · 敬峰中山王篆", style: "Historisch zegelschrift; beperkt aantal karakters, overige in standaardlettertype", family: "JFZSKSealScript" },
@@ -72,6 +73,7 @@ export default function ChineseFontSettings({ value, onChange, randomFonts, onRa
     { title: "圆体 · yuántǐ", description: "Afgeronde, speelse vormen", difficulty: "Goed leesbaar", ids: ["kuaile"] },
     { title: "行书 · xíngshū", description: "Vloeiend, halfcursief handschrift", difficulty: "Moeilijker", ids: ["zhimang","longcang"] },
     { title: "草书 · cǎoshū", description: "Sterk cursieve kalligrafie", difficulty: "Zeer moeilijk", ids: ["liujian"] },
+    { title: "狂草 · kuángcǎo", description: "Extreme, expressieve cursieve kalligrafie", difficulty: "Extreem moeilijk", ids: ["kuangcao"] },
     { title: "隶书 · lìshū", description: "Kanselarijschrift en verwante vormen", difficulty: "Moeilijker", ids: ["lishu"] },
     { title: "篆书 · zhuànshū", description: "Historisch zegelschrift", difficulty: "Zeer moeilijk", ids: ["seal"] },
   ];
