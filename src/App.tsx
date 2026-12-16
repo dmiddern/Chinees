@@ -838,7 +838,7 @@ function SandhiSwitch({ enabled, onChange }: { enabled: boolean; onChange: (enab
 
 function ScriptSwitch({ mode, onChange }: { mode: ScriptMode; onChange: (mode: ScriptMode) => void }) {
   const traditional = mode === "traditional";
-  return <button type="button" className="display-toggle script-display-toggle" aria-label="Traditionele karakters" aria-pressed={traditional}
+  return <button type="button" className="display-toggle script-display-toggle" aria-label="Vereenvoudigde karakters" aria-pressed={!traditional}
     title={traditional ? "Traditioneel · wissel naar vereenvoudigd" : "Vereenvoudigd · wissel naar traditioneel"}
     onClick={() => onChange(traditional ? "simplified" : "traditional")}>
     <span className="display-toggle-pill"><span className="script-toggle-symbol" lang={traditional ? "zh-Hant" : "zh-Hans"} aria-hidden="true">{traditional ? "繁" : "简"}</span></span>
@@ -2493,7 +2493,7 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
       </SettingsGroup>
       <SettingsGroup title="Weergave">
         {row("theme", "theme", themeName)}
-        <SettingsToggle label="Traditionele karakters" description={settings.scriptMode === "traditional" ? "繁體 · Traditioneel" : "简体 · Vereenvoudigd"} checked={settings.scriptMode === "traditional"} onChange={traditional => onChange({ scriptMode: traditional ? "traditional" : "simplified" })}/>
+        <SettingsToggle label="Vereenvoudigde karakters" description={settings.scriptMode === "traditional" ? "繁體 · Traditioneel" : "简体 · Vereenvoudigd"} checked={settings.scriptMode === "simplified"} onChange={simplified => onChange({ scriptMode: simplified ? "simplified" : "traditional" })}/>
         {row("fonts", "font", settings.randomFonts.length > 1 ? "Wisselend" : fontLabel(settings.chineseFont))}
         {row("size", "size", settings.hanziScale + "% / " + settings.pinyinScale + "%")}
         {row("tones", "tones", settings.toneHints ? "Hints aan" : "Hints uit")}
