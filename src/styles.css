@@ -1712,6 +1712,5 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 @media(max-width:360px){.learn-page .flashcard-meta .script-toggle-symbol{font-size:17px}}
 
 /* Three-way temporary font switch, aligned with the other display buttons. */
-.quick-font-toggle[data-font-mode="normal"] .display-toggle-pill{background:transparent;border-color:transparent;color:var(--secondary)}
-.quick-font-toggle[data-font-mode="longcang"] .display-toggle-pill,.quick-font-toggle[data-font-mode="kuangcao"] .display-toggle-pill{background:var(--surface);border-color:var(--accent-hover);color:var(--accent-hover)}
+.quick-font-toggle .display-toggle-pill{background:var(--surface);border-color:var(--accent-hover);color:var(--accent-hover)}
 @media(max-width:360px){.learn-page .flashcard-meta{gap:2px}.learn-page .flashcard-meta .display-toggle{width:38px;min-width:38px;flex-basis:38px}.learn-page .flashcard-meta .card-bookmark-button{flex-basis:40px}}
