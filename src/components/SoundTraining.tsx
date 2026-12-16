@@ -166,7 +166,12 @@ export default function SoundTraining({words,progress,levels,studiedIds,todayIds
     }
     attempted.current=true;
     if(confused!==undefined)setHistory(h=>recordSoundPair(h,target.word.id,confused!,false));
-    else if(correct&&(mode==="choice"||mode==="audio"||mode==="context"))setHistory(h=>options.filter(w=>w.word.id!==target.word.id).reduce((next,w)=>recordSoundPair(next,target.word.id,w.word.id,true),h));
+    else if(correct){
+      const contrasted=mode==="choice"||mode==="audio"||mode==="context"
+        ?options.filter(w=>w.word.id!==target.word.id).map(w=>w.word.id)
+        :run.questions.slice(0,run.index).filter((q,i)=>run.answers[i]?.correct&&q.id!==target.word.id).map(q=>q.id);
+      setHistory(h=>[...new Set(contrasted)].reduce((next,id)=>recordSoundPair(next,target.word.id,id,true),h));
+    }
     setRun({...run,answers:{...run.answers,[run.index]:{correct,confused,skipped:skip,input:mode==="write"?hanzi+" · "+pinyin:mode==="meaning"?meaning:undefined}}});
   }
   function next(){if(run&&answer)setRun({...run,index:run.index+1});}
