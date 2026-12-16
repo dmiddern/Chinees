@@ -64,3 +64,11 @@
 .sound-summary>strong{font-size:64px;font-variant-numeric:tabular-nums}
 .sound-summary>span{font-size:20px;color:var(--secondary)}
 @media(max-width:360px){.sound-segment button{padding:7px 5px;font-size:12px}.sound-filters button{font-size:12px}.sound-tiles button{gap:8px}}
+
+.sound-syllable-tones{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.sound-syllable-tones>div{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;background:var(--surface);border-radius:10px;padding:5px 3px;text-align:center}
+.sound-syllable-tones>div>strong{font-size:13px;font-weight:700}
+.sound-syllable-tones button{border:1px solid var(--border);border-radius:8px;background:var(--background);padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;gap:3px;overflow-wrap:anywhere}
+.sound-syllable-tones button span{font-family:var(--hanzi-font,inherit);font-size:calc(22px * var(--hanzi-scale,1));line-height:1.2}
+.sound-syllable-tones button small{font-size:11px;color:var(--secondary)}
+.sound-prompt h2[lang]{font-family:var(--hanzi-font,inherit);font-size:calc(clamp(24px,6vw,36px) * var(--hanzi-scale,1))}
