@@ -1714,3 +1714,10 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 /* Three-way temporary font switch, aligned with the other display buttons. */
 .quick-font-toggle .display-toggle-pill{background:var(--surface);border-color:var(--accent-hover);color:var(--accent-hover)}
 @media(max-width:360px){.learn-page .flashcard-meta{gap:2px}.learn-page .flashcard-meta .display-toggle{width:38px;min-width:38px;flex-basis:38px}.learn-page .flashcard-meta .card-bookmark-button{flex-basis:40px}}
+
+/* Keep large Hanzi glyphs clear of the tone selection buttons. */
+.learn-page .flashcard-scroll > .flexible-prompt:has(+ .pinyin-answer-form[data-tone-colors="off"]){flex-shrink:0}
+.learn-page .flashcard-scroll > :is(.prompt-hanzi,.flexible-prompt) + .pinyin-answer-form[data-tone-colors="off"]{
+  margin-top:20px;
+  flex-shrink:0;
+}
