@@ -2,6 +2,7 @@ import { exerciseKey, writingIsAccepted, recordPracticeResult, sessionScore, ses
 import { applyPinyinTone, applyPinyinUmlaut } from "./lib/pinyinInput";
 import TonePinyin from "./components/TonePinyin";
 import CharacterExplorer, { ExplorerIcon } from "./components/CharacterExplorer";
+import SoundExplorer, { SoundIcon } from "./components/SoundExplorer";
 import { acceptedWordPinyin, baseHanziTones, basePinyin, formLabels, answerLabels, promptForms, availableAnswers, directionParts, makeDirection, isFlexible, checkSpelling, checkTones, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones, dailyHanziTones } from "./lib/practiceDirections";
 import type { PromptForm, AnswerForm } from "./lib/practiceDirections";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -44,6 +45,7 @@ interface Settings {
   dailyGoal: number;
   levels: HskLevel[];
   explorerLevels: HskLevel[] | null;
+  soundExplorerLevels: HskLevel[] | null;
   direction: Direction;
   speechRate: number;
   drawingPrecision: "relaxed" | "normal" | "precise";
@@ -83,6 +85,7 @@ const defaultSettings: Settings = {
   dailyGoal: DEFAULT_DAILY_GOAL,
   levels: [1],
   explorerLevels: null,
+  soundExplorerLevels: null,
   direction: "zh-nl",
   speechRate: 0.72,
   drawingPrecision: "normal",
@@ -138,7 +141,8 @@ function App() {
     const stored = loadSettings(defaultSettings);
     const scale = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.min(140, Math.max(80, value)) : 100;
     const explorerLevels = Array.isArray(stored.explorerLevels) ? hskLevels.filter(level => stored.explorerLevels?.includes(level)) : null;
-    return { ...stored, explorerLevels: explorerLevels?.length ? explorerLevels : null, scriptMode: stored.scriptMode === "traditional" ? "traditional" : "simplified", dailyGoal: normalizeDailyGoal(stored.dailyGoal), chineseFont: normalizeChineseFont(stored.chineseFont), tonePalette: normalizeTonePalette(stored.tonePalette), hanziScale: scale(stored.hanziScale), pinyinScale: scale(stored.pinyinScale), randomFonts: Array.isArray(stored.randomFonts) ? [...new Set(stored.randomFonts.map(normalizeChineseFont))] : [] };
+    const soundLevels = Array.isArray(stored.soundExplorerLevels) ? hskLevels.filter(level => stored.soundExplorerLevels?.includes(level)) : null;
+    return { ...stored, soundExplorerLevels: soundLevels?.length ? soundLevels : null, explorerLevels: explorerLevels?.length ? explorerLevels : null, scriptMode: stored.scriptMode === "traditional" ? "traditional" : "simplified", dailyGoal: normalizeDailyGoal(stored.dailyGoal), chineseFont: normalizeChineseFont(stored.chineseFont), tonePalette: normalizeTonePalette(stored.tonePalette), hanziScale: scale(stored.hanziScale), pinyinScale: scale(stored.pinyinScale), randomFonts: Array.isArray(stored.randomFonts) ? [...new Set(stored.randomFonts.map(normalizeChineseFont))] : [] };
   });
   setScriptMode(settings.scriptMode);
   const [dailySets, setDailySets] = useState<DailySetMap>(() => loadDailySets());
@@ -147,8 +151,9 @@ function App() {
   const [learningSession, setLearningSession] = useState<LearningSession | null>(() => loadLearningSession());
   const [selectedDay, setSelectedDay] = useState<DailySet | null>(null);
   const [selectedWord, setSelectedWord] = useState<Word | null>(null);
-  const [explorer, setExplorer] = useState<{ word: Word | null } | null>(null);
-  const openExplorer = (word: Word | null = null) => setExplorer({ word });
+  const [explorer, setExplorer] = useState<{ kind: "character" | "sound"; word: Word | null; character?: string } | null>(null);
+  const openExplorer = (word: Word | null = null, character?: string) => setExplorer({ kind: "character", word, character });
+  const openSoundExplorer = (word: Word | null = null, character?: string) => setExplorer({ kind: "sound", word, character });
   const [writingWord, setWritingWord] = useState<Word | null>(null);
   const [installPrompt, setInstallPrompt] = useState<Event | null>(null);
 
@@ -334,6 +339,7 @@ function App() {
         </button>
         <div className="topbar-actions">
           {tab !== "settings" && <button className="global-settings-button" type="button" aria-label="Karakterverkenner" title="Karakterverkenner" onClick={() => openExplorer()}><ExplorerIcon /></button>}
+          {tab !== "settings" && <button className="global-settings-button" type="button" aria-label="Klankverkenner" title="Klankverkenner" onClick={() => openSoundExplorer()}><SoundIcon /></button>}
           {installPrompt && <button className="install-button" onClick={installApp}>Installeer</button>}
           {tab === "settings" ? (
             <button className="global-settings-button" type="button" aria-label="Terug naar vorig scherm" onClick={() => setTab(lastMainTab)}>✕</button>
@@ -371,6 +377,7 @@ function App() {
         {tab === "learn" && (
           <Learn
             onExplore={openExplorer}
+            onSoundExplore={openSoundExplorer}
             onToneHintsChange={toneHints => updateSettings({ toneHints })}
             onSandhiChange={showSandhi => updateSettings({ showSandhi })}
             onScriptModeChange={scriptMode => updateSettings({ scriptMode })}
@@ -421,6 +428,7 @@ function App() {
         {tab === "words" && (
           <WordList
             onExplore={() => openExplorer()}
+            onSoundExplore={() => openSoundExplorer()}
             onSelect={setSelectedWord}
             onSpeak={(word) => speakMandarin(word.hanzi, settings.speechRate)}
             onOpenSettings={openSettings}
@@ -488,11 +496,13 @@ function App() {
         ))}
       </nav>}
 
-      {explorer && <CharacterExplorer words={words} levels={settings.explorerLevels ?? settings.levels} scriptMode={settings.scriptMode} initialWord={explorer.word} onClose={() => setExplorer(null)} />}
+      {explorer?.kind === "character" && <CharacterExplorer words={words} levels={settings.explorerLevels ?? settings.levels} scriptMode={settings.scriptMode} initialWord={explorer.word} initialCharacter={explorer.character} onSound={openSoundExplorer} soundIcon={<SoundIcon size={20}/>} onClose={() => setExplorer(null)} />}
+      {explorer?.kind === "sound" && <SoundExplorer words={words} levels={settings.soundExplorerLevels ?? settings.levels} scriptMode={settings.scriptMode} initialWord={explorer.word} initialCharacter={explorer.character} speechRate={settings.speechRate} onCharacter={character=>openExplorer(null,character)} onClose={()=>setExplorer(null)} />}
       {selectedWord && (
         <WordSheet
           word={selectedWord}
           onExplore={() => openExplorer(selectedWord)}
+          onSoundExplore={() => openSoundExplorer(selectedWord)}
           progress={progress[selectedWord.id] || emptyWordProgress()}
           speechRate={settings.speechRate}
           lists={customLists}
@@ -905,6 +915,7 @@ function AnswerStatusItem({ label, status }: {label: string; status: AnswerStatu
 
 function Learn({
   onExplore,
+  onSoundExplore,
   onToneHintsChange,
   onSandhiChange,
   onScriptModeChange,
@@ -919,6 +930,7 @@ function Learn({
   onExit,
 }: {
   onExplore: (word: Word) => void;
+  onSoundExplore: (word: Word) => void;
   onToneHintsChange: (enabled: boolean) => void;
   onSandhiChange: (enabled: boolean) => void;
   onScriptModeChange: (mode: ScriptMode) => void;
@@ -1426,7 +1438,7 @@ function Learn({
               </div>
               <div className="answer-meaning" lang="nl">{word.meaningNl}</div>
               {showLiteral && <p className="answer-literal">Letterlijk: {displayHanzi(literal)}</p>}
-              <WordActions word={word} speechRate={settings.speechRate} onWrite={() => setAnswerWritingOpen(true)} onExplore={() => onExplore(word)} />
+              <WordActions word={word} speechRate={settings.speechRate} onWrite={() => setAnswerWritingOpen(true)} onExplore={() => onExplore(word)} onSoundExplore={()=>onSoundExplore(word)} />
             </div>
           )}
         </div>
@@ -2302,12 +2314,14 @@ function ArticleGuide({
 
 function WordList({
   onExplore,
+  onSoundExplore,
   onSelect,
   onSpeak,
   onOpenSettings,
   onAddWord,
 }: {
   onExplore: () => void;
+  onSoundExplore: () => void;
   onSelect: (word: Word) => void;
   onSpeak: (word: Word) => void;
   onOpenSettings: () => void;
@@ -2333,6 +2347,7 @@ function WordList({
         <div className="words-header-title"><span className="words-header-mark" aria-hidden="true">词</span><h1>Woorden</h1></div>
         <div className="words-header-actions">
           <button className="words-icon-button" type="button" aria-label="Karakterverkenner" title="Karakterverkenner" onClick={onExplore}><ExplorerIcon /></button>
+          <button className="words-icon-button" type="button" aria-label="Klankverkenner" title="Klankverkenner" onClick={onSoundExplore}><SoundIcon /></button>
           <button className="words-icon-button" type="button" aria-label="Instellingen" title="Instellingen" onClick={onOpenSettings}><MonoIcon name="settings" /></button>
           <button className="words-icon-button words-add-button" type="button" aria-label="Eigen woord toevoegen" title="Eigen woord toevoegen" onClick={() => setShowAddWord((value) => !value)}><MonoIcon name="plus" /></button>
         </div>
@@ -2508,9 +2523,9 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
   settings: Settings; theme: ThemePreference; onThemeChange: (theme: ThemePreference) => void;
   onChange: (patch: Partial<Settings>) => void; onToggleLevel: (level: HskLevel) => void; onReset: () => void;
 }) {
-  type Screen = "levels" | "explorer" | "daily" | "practice" | "theme" | "fonts" | "size" | "tones" | "audio" | "writing" | "prompt" | "data" | "about";
+  type Screen = "levels" | "explorer" | "soundExplorer" | "daily" | "practice" | "theme" | "fonts" | "size" | "tones" | "audio" | "writing" | "prompt" | "data" | "about";
   const [screen, setScreen] = useState<Screen | null>(null);
-  const titles: Record<Screen, string> = { levels: "HSK-niveaus", explorer: "Karakterverkenner", daily: "Daglijsten", practice: "Oefenvoorkeuren", theme: "Thema", fonts: "Chinese lettertypes", size: "Tekstgrootte", tones: "Tonen en hints", audio: "Uitspraak en audio", writing: "Schrijfoefeningen", prompt: "ChatGPT-prompt", data: "Gegevens en back-up", about: "Over de app" };
+  const titles: Record<Screen, string> = { levels: "HSK-niveaus", explorer: "Karakterverkenner", soundExplorer: "Klankverkenner", daily: "Daglijsten", practice: "Oefenvoorkeuren", theme: "Thema", fonts: "Chinese lettertypes", size: "Tekstgrootte", tones: "Tonen en hints", audio: "Uitspraak en audio", writing: "Schrijfoefeningen", prompt: "ChatGPT-prompt", data: "Gegevens en back-up", about: "Over de app" };
   const themeName = { system: "Systeem", light: "Licht", dark: "Donker" }[theme];
   const row = (id: Screen, icon: string, value?: string) => <SettingsRow label={titles[id]} icon={icon} value={value} onClick={() => setScreen(id)} />;
   return <div className="page settings-page settings-native">
@@ -2522,6 +2537,7 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
       <SettingsGroup title="Leren">
         {row("levels", "levels", settings.levels.map(level => "HSK " + level).join(", "))}
         {row("explorer", "explorer", settings.explorerLevels ? settings.explorerLevels.map(level => "HSK " + level).join(", ") : "Volgt HSK-niveaus")}
+        {row("soundExplorer", "soundExplorer", settings.soundExplorerLevels ? settings.soundExplorerLevels.map(level => "HSK " + level).join(", ") : "Volgt HSK-niveaus")}
         {row("daily", "daily", settings.dailyGoal + " woorden")}
         {row("practice", "practice", directionLabels[settings.direction] || "Aangepast")}
       </SettingsGroup>
@@ -2560,6 +2576,22 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
       </SettingsGroup>
       <p className="settings-footnote">Alle woorden uit deze niveaus tellen mee, ongeacht je leerresultaten. Deze keuze verandert je oefeningen en daglijsten niet.</p>
     </>}
+    {screen === "soundExplorer" && <>
+      <SettingsGroup title="Woordenschat">
+        <SettingsToggle label="Volg actieve HSK-niveaus" description="Gebruik automatisch dezelfde niveaus als bij Leren." checked={settings.soundExplorerLevels === null} onChange={follow => onChange({ soundExplorerLevels: follow ? null : [...settings.levels] })}/>
+      </SettingsGroup>
+      <SettingsGroup title="HSK-niveaus voor klanken">
+        <div className="settings-choice-list">{hskLevels.map(level => {
+          const selected = (settings.soundExplorerLevels ?? settings.levels).includes(level);
+          return <button type="button" key={level} aria-pressed={selected} disabled={settings.soundExplorerLevels === null || (selected && settings.soundExplorerLevels.length === 1)} onClick={() => {
+            const current = settings.soundExplorerLevels ?? settings.levels;
+            const next = hskLevels.filter(item => item === level ? !selected : current.includes(item));
+            if (next.length) onChange({ soundExplorerLevels: next });
+          }}>HSK {level}<span>{selected ? "✓" : ""}</span></button>;
+        })}</div>
+      </SettingsGroup>
+      <p className="settings-footnote">Alle woorden uit deze niveaus tellen mee, ongeacht je leerresultaten. Deze keuze verandert je oefeningen en daglijsten niet.</p>
+    </>}
     {screen === "daily" && <section className="settings-card"><label><span><strong>Woorden per daglijst</strong><small>{settings.dailyGoal}</small></span><input type="range" min="5" max="50" step="5" value={settings.dailyGoal} onChange={event => onChange({ dailyGoal: normalizeDailyGoal(Number(event.target.value)) })}/></label><p className="settings-footnote">Alleen voor nieuwe daglijsten.</p></section>}
     {screen === "practice" && <section className="settings-card"><div className="settings-choice-list">{directions.map(direction => <button type="button" key={direction} aria-pressed={settings.direction === direction} onClick={() => onChange({ direction })}>{directionLabels[direction] || direction}<span>{settings.direction === direction ? "✓" : ""}</span></button>)}</div></section>}
     {screen === "theme" && <section className="settings-card settings-choice-list">{(["system","light","dark"] as const).map(item => <button type="button" key={item} aria-pressed={theme === item} onClick={() => onThemeChange(item)}>{{ system: "Volg systeeminstellingen", light: "Licht", dark: "Donker" }[item]}<span>{theme === item ? "✓" : ""}</span></button>)}</section>}
@@ -2582,6 +2614,7 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
 function WordSheet({
   word,
   onExplore,
+  onSoundExplore,
   progress,
   speechRate,
   lists,
@@ -2592,6 +2625,7 @@ function WordSheet({
 }: {
   word: Word;
   onExplore: () => void;
+  onSoundExplore: () => void;
   progress: ReturnType<typeof emptyWordProgress>;
   speechRate: number;
   lists: CustomWordList[];
@@ -2611,7 +2645,7 @@ function WordSheet({
         <div className="sheet-meaning" lang="nl">{word.meaningNl}</div>
         <div className="literal-meaning sheet-literal"><span>Letterlijk</span>{displayHanzi(literalMeaning(word))}</div>
         <p className="word-type">{word.wordType}</p>
-        <WordActions word={word} speechRate={speechRate} onWrite={onWrite} onExplore={onExplore} />
+        <WordActions word={word} speechRate={speechRate} onWrite={onWrite} onExplore={onExplore} onSoundExplore={onSoundExplore} />
         {lists.length > 0 && (
           <details className="word-sheet-lists">
             <summary>Toevoegen aan mijn lijsten</summary>
@@ -2645,7 +2679,7 @@ function SkillSummary({ label, status }: { label: string; status: string }) {
   return <div><span>{label}</span><strong className={status}>{names[status]}</strong></div>;
 }
 
-function WordActions({ word, speechRate, onWrite, onExplore }: { word: Word; speechRate: number; onWrite: () => void; onExplore: () => void }) {
+function WordActions({ word, speechRate, onWrite, onExplore, onSoundExplore }: { word: Word; speechRate: number; onWrite: () => void; onExplore: () => void; onSoundExplore: () => void }) {
   return (
     <div className="word-detail-actions explorer-actions" role="group" aria-label="Woordacties">
     <button type="button" onClick={() => speakMandarin(word.hanzi, speechRate)} aria-label="Luister naar de uitspraak">
@@ -2661,6 +2695,7 @@ function WordActions({ word, speechRate, onWrite, onExplore }: { word: Word; spe
     <ChatGPTWordLink word={word} labelled />
     <CopyWord key={word.id} word={word} />
     <button type="button" onClick={onExplore} aria-label="Ontdek karakterverbanden" title="Karakterverbanden"><ExplorerIcon /><span>Verband</span></button>
+    <button type="button" onClick={onSoundExplore} aria-label="Ontdek klankverbanden" title="Klankverkenner"><SoundIcon /><span>Klank</span></button>
   </div>
   );
 }
