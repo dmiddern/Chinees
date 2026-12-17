@@ -64,7 +64,6 @@ const viewLabel = (view: View) => view.kind === "library" ? "Bibliotheek" : view
 export default function CharacterExplorer({words, levels, scriptMode, initialWord, onClose}: {words: Word[]; levels: HskLevel[]; scriptMode: ScriptMode; initialWord: Word | null; onClose: () => void}) {
   const [history, setHistory] = useState<View[]>(() => [initialWord ? {kind:"word",word:initialWord} : {kind:"library"}]);
   const [query, setQuery] = useState("");
-  const [limit, setLimit] = useState(24);
   const dialog = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const view = history[history.length - 1];
@@ -80,13 +79,11 @@ export default function CharacterExplorer({words, levels, scriptMode, initialWor
   },[index,view.kind]);
   function go(next: View) {
     setHistory(old=>[...old,next]);
-    setLimit(24);
     setQuery("");
     body.current?.scrollTo(0,0);
   }
   function jump(i: number) {
     setHistory(old=>old.slice(0,i+1));
-    setLimit(24);
     setQuery("");
     body.current?.scrollTo(0,0);
   }
@@ -97,7 +94,14 @@ export default function CharacterExplorer({words, levels, scriptMode, initialWor
   const partTile = (c: string) => <button key={c} type="button" className="explorer-tile" onClick={()=>openCharacter(c)}><span className={charClass} lang={scriptMode==="traditional"?"zh-Hant":"zh-Hans"}>{c}</span><small>{countText(linkedCount(index,c))}</small></button>;
   const wordRow = (word: Word) => <button type="button" key={word.id} className="explorer-word" onClick={()=>openWord(word)}><span className="explorer-word-hanzi" lang={scriptMode==="traditional"?"zh-Hant":"zh-Hans"}><ColoredHanzi word={word}/></span><span className="explorer-word-info"><strong><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></strong><small>{word.meaningNl}</small></span><span className="explorer-status">HSK {word.level}</span><ArrowIcon/></button>;
   function wordGroup(group: Word[]) {
-    return <>{group.slice(0,3).map(wordRow)}{group.length>3 && <details className="explorer-more-words"><summary>+ {countText(group.length-3)}</summary>{group.slice(3).map(wordRow)}</details>}</>;
+    return group.map(wordRow);
+  }
+  const sortedLevels = [...levels].sort((a,b)=>Number(a === "7-9" ? 7 : a)-Number(b === "7-9" ? 7 : b));
+  function levelGroups(group: Word[], character: string) {
+    return sortedLevels.map(level=>{
+      const items = group.filter(word=>word.level===level);
+      return items.length ? <details key={character+":"+level} className="explorer-level-group" open><summary><strong>HSK {level}</strong><small>{countText(items.length)}</small></summary>{wordGroup(items)}</details> : null;
+    });
   }
   const library = allComponents.filter(item=>!query.trim() || item.c.includes(query.trim()));
   const character = view.kind === "character" ? view.character : "";
@@ -118,9 +122,8 @@ export default function CharacterExplorer({words, levels, scriptMode, initialWor
       <div className="explorer-body" ref={body}>
         {view.kind==="library" && <>
           <div className="explorer-section-heading"><h3>Mijn componenten</h3><small>{library.length}</small></div>
-          <input className="explorer-search" type="search" value={query} onChange={e=>{setQuery(e.target.value);setLimit(24);}} aria-label="Zoek component" placeholder="Zoek component, bv. 女"/>
-          {library.length ? <div className="explorer-grid">{library.slice(0,limit).map(item=>partTile(item.c))}</div> : <p className="explorer-empty">Geen componenten gevonden binnen de geselecteerde HSK-niveaus.</p>}
-          {library.length>limit&&<button type="button" className="button secondary-button explorer-load" onClick={()=>setLimit(n=>n+24)}>Meer tonen</button>}
+          <input className="explorer-search" type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label="Zoek component" placeholder="Zoek component, bv. 女"/>
+          {library.length ? <div className="explorer-grid">{library.map(item=>partTile(item.c))}</div> : <p className="explorer-empty">Geen componenten gevonden binnen de geselecteerde HSK-niveaus.</p>}
         </>}
         {view.kind==="word" && <>
           <div className="explorer-focus"><div className="explorer-focus-hanzi"><ColoredHanzi word={view.word}/></div><TonePinyin hanzi={view.word.hanzi} pinyin={view.word.pinyin}/><strong>{view.word.meaningNl}</strong></div>
@@ -132,10 +135,16 @@ export default function CharacterExplorer({words, levels, scriptMode, initialWor
         {view.kind==="character" && <>
           <div className="explorer-focus"><div className="explorer-focus-hanzi">{definition ? <ColoredHanzi word={definition}/> : character}</div>{definition && <><TonePinyin hanzi={definition.hanzi} pinyin={definition.pinyin}/><strong>{definition.meaningNl}</strong></>}<small>{countText(linkedCount(index,character))} met dit teken of deze component</small></div>
           {visualParts(character).length>0 && <section className="explorer-section"><div className="explorer-section-heading"><h3>Componenten</h3></div><div className="explorer-grid">{visualParts(character).map(partTile)}</div></section>}
-          <section className="explorer-section"><div className="explorer-section-heading"><h3>Zelfde karakter</h3><small>{exact.length}</small></div>{exact.length ? wordGroup(exact):<p className="explorer-empty">Geen woorden met dit karakter binnen de geselecteerde HSK-niveaus.</p>}</section>
+          <section className="explorer-section"><div className="explorer-section-heading"><h3>Zelfde karakter</h3><small>{exact.length}</small></div>{exact.length ? levelGroups(exact,character):<p className="explorer-empty">Geen woorden met dit karakter binnen de geselecteerde HSK-niveaus.</p>}</section>
           <section className="explorer-section"><div className="explorer-section-heading"><h3>Bevat deze component</h3><small>{related.length} karakters</small></div>
-            {related.length ? related.slice(0,limit).map(c=><div className="explorer-related" key={c}><button type="button" className="explorer-character-heading" onClick={()=>openCharacter(c)}><span className={charClass}>{c}</span><span><small>{countText(index.wordsByCharacter.get(c)?.length||0)}</small></span><ArrowIcon/></button>{wordGroup(index.wordsByCharacter.get(c)||[])}</div>) : <p className="explorer-empty">Geen andere karakters met deze component binnen de geselecteerde HSK-niveaus.</p>}
-            {related.length>limit&&<button type="button" className="button secondary-button explorer-load" onClick={()=>setLimit(n=>n+24)}>Meer tonen</button>}
+            {related.length ? sortedLevels.map(level=>{
+              const groups = related.map(c=>({c,items:(index.wordsByCharacter.get(c)||[]).filter(word=>word.level===level)})).filter(group=>group.items.length);
+              const total = new Set(groups.flatMap(group=>group.items.map(word=>word.id))).size;
+              return groups.length ? <details key={character+":related:"+level} className="explorer-level-group" open>
+                <summary><strong>HSK {level}</strong><small>{countText(total)}</small></summary>
+                {groups.map(({c,items})=><div className="explorer-related" key={c}><button type="button" className="explorer-character-heading" onClick={()=>openCharacter(c)}><span className={charClass}>{c}</span><span><small>{countText(items.length)}</small></span><ArrowIcon/></button>{wordGroup(items)}</div>)}
+              </details> : null;
+            }) : <p className="explorer-empty">Geen andere karakters met deze component binnen de geselecteerde HSK-niveaus.</p>}
           </section>
         </>}
       </div>
