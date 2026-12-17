@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { HskLevel, Word } from "../types";
 import { displayWordHanzi, type ScriptMode } from "../lib/scriptMode";
-import { buildSoundIndex, normalizeSoundQuery, relatedSounds, wordReadings } from "../lib/soundExplorer";
+import { buildSoundIndex, normalizeSoundQuery, relatedSounds, wordReadings, wordReadingVariants } from "../lib/soundExplorer";
 import { displayPinyinTones } from "../lib/practiceDirections";
 import { speakMandarin } from "../lib/speech";
-import TonePinyin from "./TonePinyin";
-import { ExplorerIcon, ColoredHanzi } from "./CharacterExplorer";
+import { ExplorerIcon } from "./CharacterExplorer";
 import "./SoundExplorer.css";
 
 export function SoundIcon({size=22}: {size?:number}){
@@ -17,6 +16,21 @@ type View={kind:"library"}|{kind:"sound";spelling:string}|{kind:"word";word:Word
 const label=(v:View)=>v.kind==="library"?"Klanken":v.kind==="sound"?v.spelling:v.kind==="word"?displayWordHanzi(v.word):v.character;
 const countText=(n:number)=>n+(n===1?" woord":" woorden");
 const marked=(s:string,t:number)=>displayPinyinTones(s+t);
+function DictionaryPinyin({word}:{word:Word}){
+  const variants=wordReadingVariants(word);
+  return <span className="tone-pinyin">{variants.length?variants.map((parts,i)=><span key={i}>{i>0?" / ":""}{parts.map((r,j)=><span key={j} style={{color:"var(--tone-"+r.tone+")"}}>{j>0?" ":""}{marked(r.spelling,r.tone)}</span>)}</span>):word.pinyin}</span>;
+}
+function DictionaryHanzi({word}:{word:Word}){
+  const readings=wordReadingVariants(word)[0]||[];
+  let offset=0,previousTone:number|undefined;
+  return <span className="explorer-colored-hanzi">{[...displayWordHanzi(word)].map((c,i)=>{
+    const reading=readings[offset];
+    let tone:number|undefined;
+    if(reading?.character===c){tone=reading.tone;offset++;previousTone=tone;}
+    else if(/[儿兒]/.test(c)&&readings[offset-1]?.spelling.endsWith("r"))tone=previousTone;
+    return <span key={i} style={{color:tone?"var(--tone-"+tone+")":undefined}}>{c}</span>;
+  })}</span>;
+}
 export default function SoundExplorer({words,levels,scriptMode,initialWord,initialCharacter,speechRate,onClose,onCharacter}:{
   words:Word[];levels:HskLevel[];scriptMode:ScriptMode;initialWord:Word|null;initialCharacter?:string; speechRate:number;onClose:()=>void;onCharacter:(character:string)=>void;
 }){
@@ -33,7 +47,7 @@ export default function SoundExplorer({words,levels,scriptMode,initialWord,initi
   const openSound=(spelling:string)=>go({kind:"sound",spelling});
   const soundCount=(s:string)=>new Set([...(index.get(s)?.values()||[])].flatMap(chars=>[...chars.values()].flatMap(list=>list.map(w=>w.id)))).size;
   const tile=(s:string)=><button type="button" className="explorer-tile sound-tile" key={s} onClick={()=>openSound(s)}><strong>{s}</strong><small>{countText(soundCount(s))}</small></button>;
-  const wordRow=(w:Word)=><div className="sound-word-row" key={w.id}><button type="button" className="explorer-word" onClick={()=>go({kind:"word",word:w})}><span className="explorer-word-hanzi"><ColoredHanzi word={w}/></span><span className="explorer-word-info"><strong><TonePinyin hanzi={w.hanzi} pinyin={w.pinyin}/></strong><small>{w.meaningNl}</small></span><span className="explorer-status">HSK {w.level}</span><Chevron/></button><button type="button" className="words-icon-button sound-play" title="Luister" aria-label={"Luister naar "+displayWordHanzi(w)} onClick={()=>speakMandarin(w.hanzi,speechRate)}><Speaker/></button></div>;
+  const wordRow=(w:Word)=><div className="sound-word-row" key={w.id}><button type="button" className="explorer-word" onClick={()=>go({kind:"word",word:w})}><span className="explorer-word-hanzi"><DictionaryHanzi word={w}/></span><span className="explorer-word-info"><strong><DictionaryPinyin word={w}/></strong><small>{w.meaningNl}</small></span><span className="explorer-status">HSK {w.level}</span><Chevron/></button><button type="button" className="words-icon-button sound-play" title="Luister" aria-label={"Luister naar "+displayWordHanzi(w)} onClick={()=>speakMandarin(w.hanzi,speechRate)}><Speaker/></button></div>;
   const characterReadings=useMemo(()=>{
     if(view.kind!=="character")return [];
     return sounds.flatMap(spelling=>[...(index.get(spelling)?.entries()||[])].filter(([,chars])=>chars.has(view.character)).map(([tone,chars])=>({spelling,tone,words:chars.get(view.character)||[]})));
@@ -48,7 +62,7 @@ export default function SoundExplorer({words,levels,scriptMode,initialWord,initi
       <div className="explorer-toolbar"><nav className="explorer-trail" aria-label="Navigatiepad">{history.map((v,i)=><span key={i}>{i>0&&<Chevron/>}<button type="button" disabled={i===history.length-1} onClick={()=>jump(i)}>{label(v)}</button></span>)}</nav><span className="explorer-filter">HSK {levels.join(" · ")}</span></div>
       <div className="explorer-body" ref={body}>
         {view.kind==="library"&&<><div className="explorer-section-heading"><h3>Klanken</h3><small>{filtered.length}</small></div><input className="explorer-search" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Zoek pinyin, bv. shi" aria-label="Zoek pinyin"/>{filtered.length?<div className="explorer-grid">{filtered.map(tile)}</div>:<p className="explorer-empty">Geen klanken gevonden.</p>}</>}
-        {view.kind==="word"&&<><div className="explorer-focus"><div className="explorer-focus-hanzi"><ColoredHanzi word={view.word}/></div><TonePinyin hanzi={view.word.hanzi} pinyin={view.word.pinyin}/><strong>{view.word.meaningNl}</strong></div><div className="explorer-grid">{wordReadings(view.word).map(r=><button type="button" className="explorer-tile" key={r.character+r.spelling+r.tone} onClick={()=>openSound(r.spelling)}><span className="explorer-glyph">{r.character}</span><strong style={{color:"var(--tone-"+r.tone+")"}}>{marked(r.spelling,r.tone)}</strong></button>)}</div></>}
+        {view.kind==="word"&&<><div className="explorer-focus"><div className="explorer-focus-hanzi"><DictionaryHanzi word={view.word}/></div><DictionaryPinyin word={view.word}/><strong>{view.word.meaningNl}</strong></div><div className="explorer-grid">{wordReadings(view.word).map(r=><button type="button" className="explorer-tile" key={r.character+r.spelling+r.tone} onClick={()=>openSound(r.spelling)}><span className="explorer-glyph">{r.character}</span><strong style={{color:"var(--tone-"+r.tone+")"}}>{marked(r.spelling,r.tone)}</strong></button>)}</div></>}
         {view.kind==="character"&&<><div className="explorer-focus"><div className="explorer-focus-hanzi">{view.character}</div><button type="button" className="words-icon-button" title="Karakterverkenner" aria-label="Karakterverkenner" onClick={()=>onCharacter(view.character)}><ExplorerIcon/></button></div>{characterReadings.length?characterReadings.map(r=><section className="explorer-section" key={r.spelling+r.tone}><button type="button" className="sound-reading-button" onClick={()=>openSound(r.spelling)}><strong style={{color:"var(--tone-"+r.tone+")"}}>{marked(r.spelling,r.tone)}</strong><Chevron/></button>{r.words.map(wordRow)}</section>):<p className="explorer-empty">Geen uitspraak in de geselecteerde HSK-niveaus.</p>}</>}
         {view.kind==="sound"&&<><div className="explorer-focus"><div className="sound-focus">{view.spelling}</div><small>{countText(soundCount(view.spelling))}</small></div>
           {[1,2,3,4,5].map(tone=>{
