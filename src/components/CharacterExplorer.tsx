@@ -55,14 +55,14 @@ function ArrowIcon({back=false}: {back?: boolean}) {
 function CloseIcon() {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>;
 }
-function ColoredHanzi({word}: {word: Word}) {
+export function ColoredHanzi({word}: {word: Word}) {
   const tones = baseHanziTones(word.hanzi, word.pinyin);
   let i = 0;
   return <span className="explorer-colored-hanzi">{[...displayWordHanzi(word)].map((c,k)=>{ const tone = /[\u3400-\u9fff]/u.test(c) ? tones?.[i++] : undefined; return <span key={k} style={{color:tone ? "var(--tone-"+tone+")" : undefined}}>{c}</span>; })}</span>;
 }
 const viewLabel = (view: View) => view.kind === "library" ? "Bibliotheek" : view.kind === "word" ? displayWordHanzi(view.word) : view.character;
-export default function CharacterExplorer({words, levels, scriptMode, initialWord, onClose}: {words: Word[]; levels: HskLevel[]; scriptMode: ScriptMode; initialWord: Word | null; onClose: () => void}) {
-  const [history, setHistory] = useState<View[]>(() => [initialWord ? {kind:"word",word:initialWord} : {kind:"library"}]);
+export default function CharacterExplorer({words, levels, scriptMode, initialWord, initialCharacter, onSound, soundIcon, onClose}: {words: Word[]; levels: HskLevel[]; scriptMode: ScriptMode; initialWord: Word | null; initialCharacter?: string; onSound: (word: Word | null, character?: string) => void; soundIcon: React.ReactNode; onClose: () => void}) {
+  const [history, setHistory] = useState<View[]>(() => [initialCharacter ? {kind:"character",character:initialCharacter} : initialWord ? {kind:"word",word:initialWord} : {kind:"library"}]);
   const [query, setQuery] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -126,14 +126,14 @@ export default function CharacterExplorer({words, levels, scriptMode, initialWor
           {library.length ? <div className="explorer-grid">{library.map(item=>partTile(item.c))}</div> : <p className="explorer-empty">Geen componenten gevonden binnen de geselecteerde HSK-niveaus.</p>}
         </>}
         {view.kind==="word" && <>
-          <div className="explorer-focus"><div className="explorer-focus-hanzi"><ColoredHanzi word={view.word}/></div><TonePinyin hanzi={view.word.hanzi} pinyin={view.word.pinyin}/><strong>{view.word.meaningNl}</strong></div>
+          <div className="explorer-focus"><div className="explorer-focus-hanzi"><ColoredHanzi word={view.word}/></div><TonePinyin hanzi={view.word.hanzi} pinyin={view.word.pinyin}/><strong>{view.word.meaningNl}</strong><button type="button" className="explorer-cross-button" onClick={()=>onSound(view.word)}>{soundIcon}Klankverkenner</button></div>
           {glyphs(displayWordHanzi(view.word)).map(c=><section key={c} className="explorer-section">
             <button type="button" className="explorer-character-heading" onClick={()=>openCharacter(c)}><span className={charClass}>{c}</span><span><b>Zelfde karakter</b><small>{countText(index.wordsByCharacter.get(c)?.length||0)}</small></span><ArrowIcon/></button>
             {visualParts(c).length>0 ? <><div className="explorer-section-heading"><h3>Componenten</h3></div><div className="explorer-grid">{visualParts(c).map(partTile)}</div></> : <p className="explorer-empty">Geen verdere bruikbare opsplitsing.</p>}
           </section>)}
         </>}
         {view.kind==="character" && <>
-          <div className="explorer-focus"><div className="explorer-focus-hanzi">{definition ? <ColoredHanzi word={definition}/> : character}</div>{definition && <><TonePinyin hanzi={definition.hanzi} pinyin={definition.pinyin}/><strong>{definition.meaningNl}</strong></>}<small>{countText(linkedCount(index,character))} met dit teken of deze component</small></div>
+          <div className="explorer-focus"><div className="explorer-focus-hanzi">{definition ? <ColoredHanzi word={definition}/> : character}</div>{definition && <><TonePinyin hanzi={definition.hanzi} pinyin={definition.pinyin}/><strong>{definition.meaningNl}</strong></>}<small>{countText(linkedCount(index,character))} met dit teken of deze component</small><button type="button" className="explorer-cross-button" onClick={()=>onSound(null,character)}>{soundIcon}Klankverkenner</button></div>
           {visualParts(character).length>0 && <section className="explorer-section"><div className="explorer-section-heading"><h3>Componenten</h3></div><div className="explorer-grid">{visualParts(character).map(partTile)}</div></section>}
           <section className="explorer-section"><div className="explorer-section-heading"><h3>Zelfde karakter</h3><small>{exact.length}</small></div>{exact.length ? levelGroups(exact,character):<p className="explorer-empty">Geen woorden met dit karakter binnen de geselecteerde HSK-niveaus.</p>}</section>
           <section className="explorer-section"><div className="explorer-section-heading"><h3>Bevat deze component</h3><small>{related.length} karakters</small></div>
