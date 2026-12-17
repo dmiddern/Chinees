@@ -3,6 +3,7 @@ import type { ProgressMap, Word } from "../types";
 import { displayWordHanzi, type ScriptMode } from "../lib/scriptMode";
 import rawComponents from "../data/characterComponents.json";
 import TonePinyin from "./TonePinyin";
+import { baseHanziTones } from "../lib/practiceDirections";
 import "./CharacterExplorer.css";
 
 const components = rawComponents as Record<string, string>;
@@ -55,6 +56,11 @@ function ArrowIcon({back=false}: {back?: boolean}) {
 function CloseIcon() {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>;
 }
+function ColoredHanzi({word}: {word: Word}) {
+  const tones = baseHanziTones(word.hanzi, word.pinyin);
+  let i = 0;
+  return <span className="explorer-colored-hanzi">{[...displayWordHanzi(word)].map((c,k)=>{ const tone = /[\u3400-\u9fff]/u.test(c) ? tones?.[i++] : undefined; return <span key={k} style={{color:tone ? "var(--tone-"+tone+")" : undefined}}>{c}</span>; })}</span>;
+}
 const viewLabel = (view: View) => view.kind === "library" ? "Bibliotheek" : view.kind === "word" ? displayWordHanzi(view.word) : view.character;
 export default function CharacterExplorer({words, progress, scriptMode, initialWord, onClose}: {words: Word[]; progress: ProgressMap; scriptMode: ScriptMode; initialWord: Word | null; onClose: () => void}) {
   const [history, setHistory] = useState<View[]>(() => [initialWord ? {kind:"word",word:initialWord} : {kind:"library"}]);
@@ -91,7 +97,7 @@ export default function CharacterExplorer({words, progress, scriptMode, initialW
   const charClass = "explorer-glyph";
   const countText = (n: number) => n + (n === 1 ? " woord" : " woorden");
   const partTile = (c: string) => <button key={c} type="button" className="explorer-tile" onClick={()=>openCharacter(c)}><span className={charClass} lang={scriptMode==="traditional"?"zh-Hant":"zh-Hans"}>{c}</span><small>{countText(linkedCount(index,c))}</small></button>;
-  const wordRow = (word: Word) => <button type="button" key={word.id} className="explorer-word" onClick={()=>openWord(word)}><span className="explorer-word-hanzi" lang={scriptMode==="traditional"?"zh-Hant":"zh-Hans"}>{displayWordHanzi(word)}</span><span className="explorer-word-info"><strong><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></strong><small>{word.meaningNl}</small></span>{!knownOnly && <span className="explorer-status" title={isKnown(word,progress)?"Gekend":"Nog niet gekend"} aria-label={isKnown(word,progress)?"Gekend":"Nog niet gekend"}>{isKnown(word,progress)?"✓":"○"}</span>}<ArrowIcon/></button>;
+  const wordRow = (word: Word) => <button type="button" key={word.id} className="explorer-word" onClick={()=>openWord(word)}><span className="explorer-word-hanzi" lang={scriptMode==="traditional"?"zh-Hant":"zh-Hans"}><ColoredHanzi word={word}/></span><span className="explorer-word-info"><strong><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></strong><small>{word.meaningNl}</small></span>{!knownOnly && <span className="explorer-status" title={isKnown(word,progress)?"Gekend":"Nog niet gekend"} aria-label={isKnown(word,progress)?"Gekend":"Nog niet gekend"}>{isKnown(word,progress)?"✓":"○"}</span>}<ArrowIcon/></button>;
   function wordGroup(group: Word[]) {
     return <>{group.slice(0,3).map(wordRow)}{group.length>3 && <details className="explorer-more-words"><summary>+ {countText(group.length-3)}</summary>{group.slice(3).map(wordRow)}</details>}</>;
   }
@@ -119,14 +125,14 @@ export default function CharacterExplorer({words, progress, scriptMode, initialW
           {library.length>limit&&<button type="button" className="button secondary-button explorer-load" onClick={()=>setLimit(n=>n+24)}>Meer tonen</button>}
         </>}
         {view.kind==="word" && <>
-          <div className="explorer-focus"><div className="explorer-focus-hanzi">{displayWordHanzi(view.word)}</div><TonePinyin hanzi={view.word.hanzi} pinyin={view.word.pinyin}/><strong>{view.word.meaningNl}</strong></div>
+          <div className="explorer-focus"><div className="explorer-focus-hanzi"><ColoredHanzi word={view.word}/></div><TonePinyin hanzi={view.word.hanzi} pinyin={view.word.pinyin}/><strong>{view.word.meaningNl}</strong></div>
           {glyphs(displayWordHanzi(view.word)).map(c=><section key={c} className="explorer-section">
             <button type="button" className="explorer-character-heading" onClick={()=>openCharacter(c)}><span className={charClass}>{c}</span><span><b>Zelfde karakter</b><small>{countText(index.wordsByCharacter.get(c)?.length||0)}</small></span><ArrowIcon/></button>
             {visualParts(c).length>0 ? <><div className="explorer-section-heading"><h3>Componenten</h3></div><div className="explorer-grid">{visualParts(c).map(partTile)}</div></> : <p className="explorer-empty">Geen verdere bruikbare opsplitsing.</p>}
           </section>)}
         </>}
         {view.kind==="character" && <>
-          <div className="explorer-focus"><div className="explorer-focus-hanzi">{character}</div>{definition && <><TonePinyin hanzi={definition.hanzi} pinyin={definition.pinyin}/><strong>{definition.meaningNl}</strong></>}<small>{countText(linkedCount(index,character))} met dit teken of deze component</small></div>
+          <div className="explorer-focus"><div className="explorer-focus-hanzi">{definition ? <ColoredHanzi word={definition}/> : character}</div>{definition && <><TonePinyin hanzi={definition.hanzi} pinyin={definition.pinyin}/><strong>{definition.meaningNl}</strong></>}<small>{countText(linkedCount(index,character))} met dit teken of deze component</small></div>
           {visualParts(character).length>0 && <section className="explorer-section"><div className="explorer-section-heading"><h3>Componenten</h3></div><div className="explorer-grid">{visualParts(character).map(partTile)}</div></section>}
           <section className="explorer-section"><div className="explorer-section-heading"><h3>Zelfde karakter</h3><small>{exact.length}</small></div>{exact.length ? wordGroup(exact):<p className="explorer-empty">Geen {knownOnly?"gekende ":""}woorden met dit karakter.</p>}</section>
           <section className="explorer-section"><div className="explorer-section-heading"><h3>Bevat deze component</h3><small>{related.length} karakters</small></div>
