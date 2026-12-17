@@ -1,6 +1,7 @@
 import { exerciseKey, writingIsAccepted, recordPracticeResult, sessionScore, sessionMistakes, saveLastMistakes, loadLastMistakes, type PracticeScore, type ResultReason, type PracticeResult } from "./lib/practiceResults";
 import { applyPinyinTone, applyPinyinUmlaut } from "./lib/pinyinInput";
 import TonePinyin from "./components/TonePinyin";
+import CharacterExplorer, { ExplorerIcon } from "./components/CharacterExplorer";
 import { acceptedWordPinyin, baseHanziTones, basePinyin, formLabels, answerLabels, promptForms, availableAnswers, directionParts, makeDirection, isFlexible, checkSpelling, checkTones, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones, dailyHanziTones } from "./lib/practiceDirections";
 import type { PromptForm, AnswerForm } from "./lib/practiceDirections";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -143,6 +144,8 @@ function App() {
   const [learningSession, setLearningSession] = useState<LearningSession | null>(() => loadLearningSession());
   const [selectedDay, setSelectedDay] = useState<DailySet | null>(null);
   const [selectedWord, setSelectedWord] = useState<Word | null>(null);
+  const [explorer, setExplorer] = useState<{ word: Word | null } | null>(null);
+  const openExplorer = (word: Word | null = null) => setExplorer({ word });
   const [writingWord, setWritingWord] = useState<Word | null>(null);
   const [installPrompt, setInstallPrompt] = useState<Event | null>(null);
 
@@ -327,6 +330,7 @@ function App() {
           </span>
         </button>
         <div className="topbar-actions">
+          {tab !== "settings" && <button className="global-settings-button" type="button" aria-label="Karakterverkenner" title="Karakterverkenner" onClick={() => openExplorer()}><ExplorerIcon /></button>}
           {installPrompt && <button className="install-button" onClick={installApp}>Installeer</button>}
           {tab === "settings" ? (
             <button className="global-settings-button" type="button" aria-label="Terug naar vorig scherm" onClick={() => setTab(lastMainTab)}>✕</button>
@@ -363,6 +367,7 @@ function App() {
         )}
         {tab === "learn" && (
           <Learn
+            onExplore={openExplorer}
             onToneHintsChange={toneHints => updateSettings({ toneHints })}
             onSandhiChange={showSandhi => updateSettings({ showSandhi })}
             onScriptModeChange={scriptMode => updateSettings({ scriptMode })}
@@ -412,6 +417,7 @@ function App() {
         )}
         {tab === "words" && (
           <WordList
+            onExplore={() => openExplorer()}
             onSelect={setSelectedWord}
             onSpeak={(word) => speakMandarin(word.hanzi, settings.speechRate)}
             onOpenSettings={openSettings}
@@ -479,9 +485,11 @@ function App() {
         ))}
       </nav>}
 
+      {explorer && <CharacterExplorer words={words} progress={progress} scriptMode={settings.scriptMode} initialWord={explorer.word} onClose={() => setExplorer(null)} />}
       {selectedWord && (
         <WordSheet
           word={selectedWord}
+          onExplore={() => openExplorer(selectedWord)}
           progress={progress[selectedWord.id] || emptyWordProgress()}
           speechRate={settings.speechRate}
           lists={customLists}
@@ -893,6 +901,7 @@ function AnswerStatusItem({ label, status }: {label: string; status: AnswerStatu
 }
 
 function Learn({
+  onExplore,
   onToneHintsChange,
   onSandhiChange,
   onScriptModeChange,
@@ -906,6 +915,7 @@ function Learn({
   onSaveBookmarkChanges,
   onExit,
 }: {
+  onExplore: (word: Word) => void;
   onToneHintsChange: (enabled: boolean) => void;
   onSandhiChange: (enabled: boolean) => void;
   onScriptModeChange: (mode: ScriptMode) => void;
@@ -1413,7 +1423,7 @@ function Learn({
               </div>
               <div className="answer-meaning" lang="nl">{word.meaningNl}</div>
               {showLiteral && <p className="answer-literal">Letterlijk: {displayHanzi(literal)}</p>}
-              <WordActions word={word} speechRate={settings.speechRate} onWrite={() => setAnswerWritingOpen(true)} />
+              <WordActions word={word} speechRate={settings.speechRate} onWrite={() => setAnswerWritingOpen(true)} onExplore={() => onExplore(word)} />
             </div>
           )}
         </div>
@@ -2288,11 +2298,13 @@ function ArticleGuide({
 }
 
 function WordList({
+  onExplore,
   onSelect,
   onSpeak,
   onOpenSettings,
   onAddWord,
 }: {
+  onExplore: () => void;
   onSelect: (word: Word) => void;
   onSpeak: (word: Word) => void;
   onOpenSettings: () => void;
@@ -2317,6 +2329,7 @@ function WordList({
       <header className="words-compact-header">
         <div className="words-header-title"><span className="words-header-mark" aria-hidden="true">词</span><h1>Woorden</h1></div>
         <div className="words-header-actions">
+          <button className="words-icon-button" type="button" aria-label="Karakterverkenner" title="Karakterverkenner" onClick={onExplore}><ExplorerIcon /></button>
           <button className="words-icon-button" type="button" aria-label="Instellingen" title="Instellingen" onClick={onOpenSettings}><MonoIcon name="settings" /></button>
           <button className="words-icon-button words-add-button" type="button" aria-label="Eigen woord toevoegen" title="Eigen woord toevoegen" onClick={() => setShowAddWord((value) => !value)}><MonoIcon name="plus" /></button>
         </div>
@@ -2548,6 +2561,7 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
 
 function WordSheet({
   word,
+  onExplore,
   progress,
   speechRate,
   lists,
@@ -2557,6 +2571,7 @@ function WordSheet({
   onNotesChange,
 }: {
   word: Word;
+  onExplore: () => void;
   progress: ReturnType<typeof emptyWordProgress>;
   speechRate: number;
   lists: CustomWordList[];
@@ -2576,7 +2591,7 @@ function WordSheet({
         <div className="sheet-meaning" lang="nl">{word.meaningNl}</div>
         <div className="literal-meaning sheet-literal"><span>Letterlijk</span>{displayHanzi(literalMeaning(word))}</div>
         <p className="word-type">{word.wordType}</p>
-        <WordActions word={word} speechRate={speechRate} onWrite={onWrite} />
+        <WordActions word={word} speechRate={speechRate} onWrite={onWrite} onExplore={onExplore} />
         {lists.length > 0 && (
           <details className="word-sheet-lists">
             <summary>Toevoegen aan mijn lijsten</summary>
@@ -2610,9 +2625,9 @@ function SkillSummary({ label, status }: { label: string; status: string }) {
   return <div><span>{label}</span><strong className={status}>{names[status]}</strong></div>;
 }
 
-function WordActions({ word, speechRate, onWrite }: { word: Word; speechRate: number; onWrite: () => void }) {
+function WordActions({ word, speechRate, onWrite, onExplore }: { word: Word; speechRate: number; onWrite: () => void; onExplore: () => void }) {
   return (
-    <div className="word-detail-actions" role="group" aria-label="Woordacties" style={{ gridTemplateColumns: "repeat(6, minmax(0, 1fr))", gap: 2 }}>
+    <div className="word-detail-actions explorer-actions" role="group" aria-label="Woordacties">
     <button type="button" onClick={() => speakMandarin(word.hanzi, speechRate)} aria-label="Luister naar de uitspraak">
       <MonoIcon name="speaker" size={22} /><span>Luister</span>
     </button>
@@ -2625,6 +2640,7 @@ function WordActions({ word, speechRate, onWrite }: { word: Word; speechRate: nu
     </a>
     <ChatGPTWordLink word={word} labelled />
     <CopyWord key={word.id} word={word} />
+    <button type="button" onClick={onExplore} aria-label="Ontdek karakterverbanden" title="Karakterverbanden"><ExplorerIcon /><span>Verband</span></button>
   </div>
   );
 }
