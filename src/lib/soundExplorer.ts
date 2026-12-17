@@ -5,6 +5,8 @@ import { toneExerciseParts, pronunciationForms } from "./practiceDirections";
 export type Reading = { character: string; spelling: string; tone: number };
 export type SoundIndex = Map<string, Map<number, Map<string, Word[]>>>;
 const han = (text: string) => [...text].filter(c=>/[\u3400-\u9fff]/u.test(c));
+// Lexical readings of reduced syllables not yet covered by the shared base-tone dictionary.
+const lexicalTones: Record<string,number> = {"系:xi":4,"诉:su":4,"情:qing":2,"睛:jing":1,"夫:fu":1,"方:fang":1,"朵:duo":3,"叔:shu":1,"李:li":3};
 export function wordReadings(word: Word): Reading[] {
   const chars=han(displayWordHanzi(word));
   if(chars.length!==han(word.hanzi).length)return [];
@@ -14,15 +16,18 @@ export function wordReadings(word: Word): Reading[] {
     if(raw.some(parts=>!parts.length))continue;
     const units=raw.flat();
     const base=pronunciationForms(word.hanzi,variant.trim()).baseParts.filter(p=>p.tone>=1&&p.tone<=5);
+    const sourceChars=han(word.hanzi);
     let offset=0;
     const aligned: Reading[]=[];
     for(const [i,unit] of units.entries()){
+      const sourceCharacter=sourceChars[offset];
       const character=chars[offset++];
       if(!character)break;
       const suffix=unit.spelling!=="er"&&unit.spelling.endsWith("r")&&/[儿兒]/u.test(chars[offset]||"");
       if(suffix)offset++;
-      // Keep neutral syllables as listed. Normalize contextual 一/不 to their lexical tones.
-      const tone=unit.tone==="5"?5:base.length===units.length?base[i].tone:Number(unit.tone);
+      // Index dictionary tones only, never the reduced/spoken variant.
+      const baseTone=base.length===units.length?base[i].tone:Number(unit.tone);
+      const tone=baseTone===5?(lexicalTones[sourceCharacter+":"+unit.spelling]??5):baseTone;
       aligned.push({character,spelling:unit.spelling,tone});
     }
     if(offset!==chars.length||aligned.length!==units.length)continue;
