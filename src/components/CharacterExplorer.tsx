@@ -450,8 +450,6 @@ export default function CharacterExplorer({words, levels, scriptMode, initialWor
   const related = character ? (index.charactersByPart.get(character)||[]).filter(c=>c!==character).sort((a,b)=>(index.wordsByCharacter.get(b)?.length||0)-(index.wordsByCharacter.get(a)?.length||0)||a.localeCompare(b)) : [];
   const exact = character ? index.wordsByCharacter.get(character)||[] : [];
   const roles = character ? personal?.etymology[character] : undefined;
-  const ids = character ? componentData[character] || "" : "";
-  const source = character ? personal?.sources[character] : undefined;
   const definition = exact.find(w=>displayWordHanzi(w)===character);
   return <dialog ref={dialog} className="character-explorer" aria-labelledby="character-explorer-title" onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
     <div className="explorer-inner">
@@ -488,7 +486,6 @@ export default function CharacterExplorer({words, levels, scriptMode, initialWor
           <div className="explorer-focus"><div className="explorer-focus-hanzi">{definition ? <ColoredHanzi word={definition}/> : character}</div>{definition && <><TonePinyin hanzi={definition.hanzi} pinyin={definition.pinyin}/><strong>{definition.meaningNl}</strong></>}<small>{countText(linkedCount(index,character))} met dit teken of deze component</small><button type="button" className="explorer-cross-button" onClick={()=>onSound(null,character)}>{soundIcon}Klankverkenner</button></div>
           <section className="explorer-section"><div className="explorer-section-heading"><h3>Uitleg component</h3></div><ComponentExplanation character={character} definition={definition || words.find(w=>!w.custom && (w.hanzi===character || displayWordHanzi(w)===character))}/>{exact.length>0 && <><div className="explorer-section-heading" style={{marginTop:16}}><h3>Zelfde karakter</h3><small>{exact.length}</small></div>{levelGroups(exact,character)}</>}</section>
           {visualParts(character,componentData).length>0 && <section className="explorer-section"><div className="explorer-section-heading"><h3>Componenten</h3></div>
-            {isStructured(ids) && <p className="explorer-note">IDS: <span className="explorer-word-hanzi">{ids}</span> · {source==="cjkvi" ? "cjkvi-ids" : source==="makeMeAHanzi" ? "Make Me a Hanzi" : "Bestaande data"}</p>}
             {roles && (roles.semantic || roles.phonetic) && <p className="explorer-note">Historische analyse (Make Me a Hanzi): {roles.semantic && <>betekenisdeel <strong>{roles.semantic}</strong>{roles.phonetic && " · "}</>}{roles.phonetic && <>klankdeel <strong>{roles.phonetic}</strong></>}. De zichtbare vereenvoudigde vorm kan afwijken.</p>}<div className="explorer-grid">{visualParts(character,componentData).map(partTile)}</div></section>}
           <section className="explorer-section"><div className="explorer-section-heading"><h3>Bevat deze component</h3><small>{related.length} karakters</small></div>
             {related.length ? sortedLevels.map(level=>{
