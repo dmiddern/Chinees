@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ProgressMap, Word } from "../types";
 import { displayWordHanzi, type ScriptMode } from "../lib/scriptMode";
-import rawComponents from "../data/characterComponents.json";
+import rawComponents from "./characterComponents.json";
 import TonePinyin from "./TonePinyin";
 import { baseHanziTones } from "../lib/practiceDirections";
 import "./CharacterExplorer.css";
