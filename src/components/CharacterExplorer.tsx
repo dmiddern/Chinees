@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { HskLevel, Word } from "../types";
 import { displayWordHanzi, type ScriptMode } from "../lib/scriptMode";
 import rawComponents from "./characterComponents.json";
+import { componentLeaves, isStructured, readPersonalComponents, savePersonalComponents, downloadPersonalComponents, type PersonalComponents } from "../lib/personalComponents";
 import TonePinyin from "./TonePinyin";
 import { baseHanziTones } from "../lib/practiceDirections";
 import "./CharacterExplorer.css";
@@ -311,15 +312,17 @@ const han = (s: string) => /^[\u2e80-\u2eff\u3400-\u9fff\u{20000}-\u{2ffff}]$/u.
 const glyphs = (s: string) => [...new Set([...s].filter(han))];
 // Stop at common standalone components instead of exposing arbitrary stroke shapes.
 const atomic = new Set([..."女子口囗人亻水氵火灬木土士日月山田目耳手扌心忄言讠足辶艹宀冫亠刂刀力儿又寸大小工弓巾广门門马馬鱼魚鸟鳥虫米禾竹贝貝金钅雨石王玉车車牛牜羊犭犬衣衤示礻糸纟食饣阝彳攵夂夕父母文方斤气气白黑赤青立止正一二三十川中"]);
-export function visualParts(character: string): string[] {
-  return atomic.has(character) ? [] : glyphs(components[character] || "").filter(c => c !== character);
+export function visualParts(character: string, data: Record<string,string> = components): string[] {
+  const value = data[character] || "";
+  if (atomic.has(character) && !isStructured(value)) return [];
+  return componentLeaves(value).filter(c => c !== character);
 }
 export function inExplorerScope(word: Word, levels: HskLevel[]) {
   return !word.custom && levels.includes(word.level);
 }
 type View = { kind: "library" } | { kind: "word"; word: Word } | { kind: "character"; character: string };
 type Index = { wordsByCharacter: Map<string, Word[]>; charactersByPart: Map<string, string[]> };
-function buildIndex(words: Word[], levels: HskLevel[]): Index {
+function buildIndex(words: Word[], levels: HskLevel[], data: Record<string,string>): Index {
   const wordsByCharacter = new Map<string, Word[]>();
   const charactersByPart = new Map<string, string[]>();
   for (const word of words) {
@@ -331,10 +334,16 @@ function buildIndex(words: Word[], levels: HskLevel[]): Index {
     }
   }
   for (const c of wordsByCharacter.keys()) {
-    for (const part of visualParts(c)) {
+    const seen = new Set([c]);
+    const queue = visualParts(c,data);
+    while (queue.length) {
+      const part = queue.pop()!;
+      if (seen.has(part)) continue;
+      seen.add(part);
       const row = charactersByPart.get(part);
       if (row) row.push(c);
       else charactersByPart.set(part, [c]);
+      queue.push(...visualParts(part,data));
     }
   }
   return { wordsByCharacter, charactersByPart };
@@ -364,6 +373,39 @@ const viewLabel = (view: View) => view.kind === "library" ? "Bibliotheek" : view
 export default function CharacterExplorer({words, levels, scriptMode, initialWord, initialCharacter, onSound, soundIcon, onClose}: {words: Word[]; levels: HskLevel[]; scriptMode: ScriptMode; initialWord: Word | null; initialCharacter?: string; onSound: (word: Word | null, character?: string) => void; soundIcon: React.ReactNode; onClose: () => void}) {
   const [history, setHistory] = useState<View[]>(() => [initialCharacter ? {kind:"character",character:initialCharacter} : initialWord ? {kind:"word",word:initialWord} : {kind:"library"}]);
   const [query, setQuery] = useState("");
+  const [personal,setPersonal] = useState<PersonalComponents|null>(null);
+  const [importing,setImporting] = useState(false);
+  const [importMessage,setImportMessage] = useState("");
+  const importAbort = useRef<AbortController|null>(null);
+  useEffect(()=>{
+    let active = true;
+    void readPersonalComponents().then(data=>{if(active && data) setPersonal(data);});
+    return ()=>{active=false;importAbort.current?.abort();};
+  },[]);
+  const componentData = personal?.components ?? components;
+  async function importComponents() {
+    if (importAbort.current) return;
+    const controller = new AbortController();
+    importAbort.current = controller;
+    setImporting(true);
+    setImportMessage("");
+    try {
+      const data = await downloadPersonalComponents(components,controller.signal);
+      if (controller.signal.aborted) return;
+      setPersonal(data);
+      try {
+        await savePersonalComponents(data);
+        if (!controller.signal.aborted) setImportMessage("Componentendata lokaal opgeslagen.");
+      } catch {
+        if (!controller.signal.aborted) setImportMessage("Data geladen, maar offline opslag is niet beschikbaar.");
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) setImportMessage(error instanceof Error ? error.message : "Download mislukt.");
+    } finally {
+      importAbort.current = null;
+      if (!controller.signal.aborted) setImporting(false);
+    }
+  }
   const dialog = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const view = history[history.length - 1];
@@ -372,7 +414,7 @@ export default function CharacterExplorer({words, levels, scriptMode, initialWor
     if (element && !element.open) element.showModal();
     return () => { if (element?.open) element.close(); };
   }, []);
-  const index = useMemo(() => buildIndex(words,levels),[words,levels,scriptMode]);
+  const index = useMemo(() => buildIndex(words,levels,componentData),[words,levels,scriptMode,componentData]);
   const allComponents = useMemo(() => {
     if (view.kind !== "library") return [];
     return [...index.charactersByPart.keys()].map(c=>({c,count:linkedCount(index,c)})).sort((a,b)=>b.count-a.count || a.c.localeCompare(b.c));
@@ -391,7 +433,7 @@ export default function CharacterExplorer({words, levels, scriptMode, initialWor
   const openWord = (word: Word) => go({kind:"word",word});
   const charClass = "explorer-glyph";
   const countText = (n: number) => n + (n === 1 ? " woord" : " woorden");
-  const partTile = (c: string) => <button key={c} type="button" className="explorer-tile" onClick={()=>openCharacter(c)}><span className={charClass} lang={scriptMode==="traditional"?"zh-Hant":"zh-Hans"}>{c}</span><small>{countText(linkedCount(index,c))}</small></button>;
+  const partTile = (c: string, occurrence = 0) => <button key={c+":"+occurrence} type="button" className="explorer-tile" onClick={()=>openCharacter(c)}><span className={charClass} lang={scriptMode==="traditional"?"zh-Hant":"zh-Hans"}>{c}</span><small>{countText(linkedCount(index,c))}</small></button>;
   const wordRow = (word: Word) => <button type="button" key={word.id} className="explorer-word" onClick={()=>openWord(word)}><span className="explorer-word-hanzi" lang={scriptMode==="traditional"?"zh-Hant":"zh-Hans"}><ColoredHanzi word={word}/></span><span className="explorer-word-info"><strong><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></strong><small>{word.meaningNl}</small></span><span className="explorer-status">HSK {word.level}</span><ArrowIcon/></button>;
   function wordGroup(group: Word[]) {
     return group.map(wordRow);
@@ -407,6 +449,9 @@ export default function CharacterExplorer({words, levels, scriptMode, initialWor
   const character = view.kind === "character" ? view.character : "";
   const related = character ? (index.charactersByPart.get(character)||[]).filter(c=>c!==character).sort((a,b)=>(index.wordsByCharacter.get(b)?.length||0)-(index.wordsByCharacter.get(a)?.length||0)||a.localeCompare(b)) : [];
   const exact = character ? index.wordsByCharacter.get(character)||[] : [];
+  const roles = character ? personal?.etymology[character] : undefined;
+  const ids = character ? componentData[character] || "" : "";
+  const source = character ? personal?.sources[character] : undefined;
   const definition = exact.find(w=>displayWordHanzi(w)===character);
   return <dialog ref={dialog} className="character-explorer" aria-labelledby="character-explorer-title" onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
     <div className="explorer-inner">
@@ -420,6 +465,13 @@ export default function CharacterExplorer({words, levels, scriptMode, initialWor
         <span className="explorer-filter" title="Aanpassen via Instellingen > Karakterverkenner">HSK {levels.join(" · ")}</span>
       </div>
       <div className="explorer-body" ref={body}>
+        {(!personal || view.kind==="library") && <section className="explorer-section">
+          <div className="explorer-section-heading"><h3>Componentendata</h3></div>
+          <p className="explorer-note">{personal ? Object.keys(personal.components).length.toLocaleString("nl-BE")+" karakterontledingen lokaal beschikbaar." : "Installeer de uitgebreidere IDS-databank eenmalig op dit toestel, met behoud van herhaalde componenten."}</p>
+          <button type="button" className="explorer-cross-button" disabled={importing} onClick={()=>void importComponents()}>{importing ? "Bronbestanden laden…" : personal ? "Databank bijwerken" : "IDS-databank installeren"}</button>
+          {importMessage && <p className="explorer-note" role="status">{importMessage}</p>}
+          <p className="explorer-note">Rechtstreeks van <a href="https://github.com/cjkvi/cjkvi-ids" target="_blank" rel="noreferrer">cjkvi-ids</a> en <a href="https://github.com/skishore/makemeahanzi" target="_blank" rel="noreferrer">Make Me a Hanzi</a>. Data blijft op dit toestel.</p>
+        </section>}
         {view.kind==="library" && <>
           <div className="explorer-section-heading"><h3>Mijn componenten</h3><small>{library.length}</small></div>
           <input className="explorer-search" type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label="Zoek component" placeholder="Zoek component, bv. 女"/>
@@ -429,13 +481,15 @@ export default function CharacterExplorer({words, levels, scriptMode, initialWor
           <div className="explorer-focus"><div className="explorer-focus-hanzi"><ColoredHanzi word={view.word}/></div><TonePinyin hanzi={view.word.hanzi} pinyin={view.word.pinyin}/><strong>{view.word.meaningNl}</strong><button type="button" className="explorer-cross-button" onClick={()=>onSound(view.word)}>{soundIcon}Klankverkenner</button></div>
           {glyphs(displayWordHanzi(view.word)).map(c=><section key={c} className="explorer-section">
             <button type="button" className="explorer-character-heading" onClick={()=>openCharacter(c)}><span className={charClass}>{c}</span><span><b>Zelfde karakter</b><small>{countText(index.wordsByCharacter.get(c)?.length||0)}</small></span><ArrowIcon/></button>
-            {visualParts(c).length>0 ? <><div className="explorer-section-heading"><h3>Componenten</h3></div><div className="explorer-grid">{visualParts(c).map(partTile)}</div></> : <p className="explorer-empty">Geen verdere bruikbare opsplitsing.</p>}
+            {visualParts(c,componentData).length>0 ? <><div className="explorer-section-heading"><h3>Componenten</h3></div><div className="explorer-grid">{visualParts(c,componentData).map(partTile)}</div></> : <p className="explorer-empty">Geen verdere bruikbare opsplitsing.</p>}
           </section>)}
         </>}
         {view.kind==="character" && <>
           <div className="explorer-focus"><div className="explorer-focus-hanzi">{definition ? <ColoredHanzi word={definition}/> : character}</div>{definition && <><TonePinyin hanzi={definition.hanzi} pinyin={definition.pinyin}/><strong>{definition.meaningNl}</strong></>}<small>{countText(linkedCount(index,character))} met dit teken of deze component</small><button type="button" className="explorer-cross-button" onClick={()=>onSound(null,character)}>{soundIcon}Klankverkenner</button></div>
           <section className="explorer-section"><div className="explorer-section-heading"><h3>Uitleg component</h3></div><ComponentExplanation character={character} definition={definition || words.find(w=>!w.custom && (w.hanzi===character || displayWordHanzi(w)===character))}/>{exact.length>0 && <><div className="explorer-section-heading" style={{marginTop:16}}><h3>Zelfde karakter</h3><small>{exact.length}</small></div>{levelGroups(exact,character)}</>}</section>
-          {visualParts(character).length>0 && <section className="explorer-section"><div className="explorer-section-heading"><h3>Componenten</h3></div><div className="explorer-grid">{visualParts(character).map(partTile)}</div></section>}
+          {visualParts(character,componentData).length>0 && <section className="explorer-section"><div className="explorer-section-heading"><h3>Componenten</h3></div>
+            {isStructured(ids) && <p className="explorer-note">IDS: <span className="explorer-word-hanzi">{ids}</span> · {source==="cjkvi" ? "cjkvi-ids" : source==="makeMeAHanzi" ? "Make Me a Hanzi" : "Bestaande data"}</p>}
+            {roles && (roles.semantic || roles.phonetic) && <p className="explorer-note">Historische analyse (Make Me a Hanzi): {roles.semantic && <>betekenisdeel <strong>{roles.semantic}</strong>{roles.phonetic && " · "}</>}{roles.phonetic && <>klankdeel <strong>{roles.phonetic}</strong></>}. De zichtbare vereenvoudigde vorm kan afwijken.</p>}<div className="explorer-grid">{visualParts(character,componentData).map(partTile)}</div></section>}
           <section className="explorer-section"><div className="explorer-section-heading"><h3>Bevat deze component</h3><small>{related.length} karakters</small></div>
             {related.length ? sortedLevels.map(level=>{
               const groups = related.map(c=>({c,items:(index.wordsByCharacter.get(c)||[]).filter(word=>word.level===level)})).filter(group=>group.items.length);
