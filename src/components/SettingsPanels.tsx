@@ -1,4 +1,5 @@
 import { ExplorerIcon } from "./CharacterExplorer";
+import { SoundIcon } from "./SoundExplorer";
 import { displayWordHanzi } from "../lib/scriptMode";
 import { useState, type ReactNode } from "react";
 import { loadHanziPracticeSettings, defaultHanziPracticeSettings, saveHanziPracticeSettings, type HanziPracticeSettings } from "../lib/hanziPracticeSettings";
@@ -8,7 +9,7 @@ import type { Word } from "../types";
 export type ThemePreference = "system" | "light" | "dark";
 const icons: Record<string,string> = { levels:"▤",daily:"▦",practice:"↻",theme:"◐",font:"字",size:"Aa",tones:"♪",audio:"◖",writing:"✎",prompt:"✧",data:"⇩",about:"ⓘ" };
 export function SettingsGroup({ title, children }: { title: string; children: ReactNode }) { return <section className="native-settings-group"><h2>{title}</h2><div className="native-settings-rows">{children}</div></section>; }
-export function SettingsRow({label,icon,value,onClick}:{label:string;icon:string;value?:string;onClick:()=>void}) { return <button type="button" className="native-settings-row" onClick={onClick}><span className="native-settings-icon" aria-hidden="true">{icon === "explorer" ? <ExplorerIcon size={20}/> : icons[icon]}</span><span className="native-settings-label">{label}</span>{value && <span className="native-settings-value">{value}</span>}<span className="native-settings-chevron" aria-hidden="true">›</span></button>; }
+export function SettingsRow({label,icon,value,onClick}:{label:string;icon:string;value?:string;onClick:()=>void}) { return <button type="button" className="native-settings-row" onClick={onClick}><span className="native-settings-icon" aria-hidden="true">{icon === "explorer" ? <ExplorerIcon size={20}/> : icon === "soundExplorer" ? <SoundIcon size={20}/> : icons[icon]}</span><span className="native-settings-label">{label}</span>{value && <span className="native-settings-value">{value}</span>}<span className="native-settings-chevron" aria-hidden="true">›</span></button>; }
 export function SettingsToggle({label,description,checked,onChange}:{label:string;description?:string;checked:boolean;onChange:(value:boolean)=>void}) { return <label className="native-settings-toggle"><span><strong>{label}</strong>{description && <small>{description}</small>}</span><input type="checkbox" role="switch" checked={checked} onChange={e=>onChange(e.target.checked)}/></label>; }
 
 const fields = [
