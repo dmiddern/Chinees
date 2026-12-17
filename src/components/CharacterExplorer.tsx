@@ -97,8 +97,8 @@ for (const [forms, reading, title, explanation] of [
   ["二","èr","Twee","Twee horizontale strepen; als component niet altijd het getal twee."],
   ["三","sān","Drie","Drie horizontale strepen."],
   ["十","shí","Tien","Kruisvorm; als component niet altijd het getal tien."],
-  ["𠀐𠮛𢎨𠂉𠃓𨈑𠀎𢆉𦉫𠃜𡰯𡕒𠮦","","Grafische component","Een vorm uit de visuele opsplitsing. Geen vaste moderne betekenis of uitspraak voor alle karakters waarin deze vorm voorkomt."],
-  ["龴𥃲","","Grafische component","Een herkenbaar vormdeel. De vorm op zichzelf is geen betrouwbare aanwijzing voor betekenis of klank."],
+  ["𠀐𠮛𢎨𠂉𢆉𠃜","","Grafische component","Een vorm uit de visuele opsplitsing. Geen vaste moderne betekenis of uitspraak voor alle karakters waarin deze vorm voorkomt."],
+  ["𥃲","","Grafische component","Een herkenbaar vormdeel. De vorm op zichzelf is geen betrouwbare aanwijzing voor betekenis of klank."],
   ["夂","zhǐ","Voetvorm","Historische voetvorm; komt onder meer voor in 冬 en 各. Niet automatisch een vaste betekenis in elk teken."],
   ["夕","xī","Avond","Zelfstandig avond; in karakters kan het ook een andere historische rol hebben."],
   ["白","bái","Wit","Zelfstandig wit; in bepaalde karakters een klankcomponent, zoals 柏."],
@@ -284,7 +284,16 @@ for (const [forms, reading, title, explanation] of [
   ["辵","chuò","Gaan, bewegen","Radicaal 162. De veelgebruikte vorm is 辶."],
   ["邑","yì","Nederzetting","Radicaal 163. Rechts in een karakter verschijnt het vaak als 阝."],
   ["阜","fù","Heuvel","Radicaal 170. Links in een karakter verschijnt het vaak als 阝."],
-  ["龸","","Bovenvorm van 尚","Bovenaan 尚, 常, 堂 en 党. In 常 en 堂 geeft 尚 de klank."]
+  ["龸","","Bovenvorm van 尚","Bovenaan 尚, 常, 堂 en 党. In 常 en 堂 geeft 尚 de klank."],
+  ["𠀎","","Middendeel van 寒 en 塞","Grafisch middendeel van 寒, 塞, 赛 en 寨, en onderdeel van 襄. Via 襄 (xiāng) zit het ook in 嚷, 壤, 攘 en 镶, waar 襄 de klank geeft. Volgens een historische interpretatie gaat de vorm in 寒 terug op een mens tussen stro onder een dak; in andere karakters is de herkomst anders."],
+  ["𠃓","als 昜: yáng","Vereenvoudigde vorm van 昜","Vereenvoudigde vorm van 昜 (yáng). Klankcomponent in 汤, 场, 肠, 畅, 扬 en 杨, allemaal met -ang. Via 汤 ook in 烫 en 荡."],
+  ["𦉫","","Kader met twee streken","Puur grafische vorm die 皿, 而 en 冊 gemeen hebben, telkens met een andere herkomst: in 皿 een schaal, in 而 een baard, in 冊 samengebonden bamboestrookjes. Komt zo terug in 盘, 盒 en 益 (via 皿) en in 需, 耐 en 端 (via 而)."],
+  ["𡰯","als 㕞: shuā","Ingekorte klankcomponent","尸 boven 巾. Ingekorte vorm van 㕞 (shuā), die de klank geeft in 刷 (shuā, borstelen) en daarmee ook in 涮 (shuàn)."],
+  ["𡕒","","Gedeelde vorm van 牙 en 旡","Grafische vorm die 牙 en 旡 gemeen hebben, zonder gedeelde herkomst. Via 牙 (tand) in 呀, 芽, 雅, 穿 en 讶; via 旡 (een mens die het hoofd afwendt) in 既, 概, 慨 en 溉."],
+  ["𠮦","","Bovendeel van 总","丷 boven 口. Vereenvoudigd restant van 悤 (cōng), de klankcomponent in de traditionele vormen 總 (总) en 聰 (聪)."],
+  ["龴","","Kleine haakvorm","Grafische haak met punt, zonder eigen betekenis. Zit in drie belangrijke klankfamilies: 予 (yǔ) in 预, 序 en 野; 甬 (yǒng) in 勇, 通, 痛 en 桶; en de vereenvoudigde rechterkant van 经, 轻, 颈, 径 en 劲 (traditioneel 巠, jīng). Ook in 令 en 矛."],
+  ["𨈑","","Zesstreekse vorm van 身","Historische grafische variant van 身 met zes pennentrekken. In de visuele opsplitsing van de moderne 身 ontbreekt hier nog de laatste schuine streek 丿. Geen afzonderlijke betekenissleutel in deze opsplitsing."],
+  ["丿","piě","Schuine streek naar links","Een van de basispennentrekken. Wordt van boven naar linksonder geschreven. Als los vormdeel heeft deze streek hier geen zelfstandige betekenis."]
 ] as string[][]) {
   for (const form of forms) componentNotes.set(form,{reading,title,explanation});
 }
@@ -292,6 +301,7 @@ const kangxiNumbers: Record<string, number> = {"一":1,"二":7,"亠":8,"人":9,"
 function ComponentExplanation({character, definition}: {character:string; definition?:Word}) {
   const note = componentNotes.get(character);
   return <div style={{display:"grid",gap:5,lineHeight:1.55,fontSize:14,overflowWrap:"anywhere"}}>
+    {character.codePointAt(0)! >= 0x20000 || character==="龴" ? <small>Unicode U+{character.codePointAt(0)!.toString(16).toUpperCase()}</small> : null}
     {character==="阝" ? <small>Radicaal 170 (links) · 163 (rechts)</small> : character==="月" ? <small>Radicaal 74 · 130 bij lichaamsdelen (肉)</small> : character==="王" ? <small>Radicaal 96 indien jadecomponent (玉)</small> : kangxiNumbers[character] ? <small>Kangxi-radicaal {kangxiNumbers[character]}</small> : null}
     {note ? <><strong>{note.title}</strong>{note.reading && <small>{note.reading}</small>}<span>{note.explanation}</span></> : definition ? <><strong>{definition.meaningNl}</strong><TonePinyin hanzi={definition.hanzi} pinyin={definition.pinyin}/><span>Dit is ook een zelfstandig karakter. De betekenis als onderdeel van een ander karakter kan verschillen; een klank- of betekenisfunctie is niet automatisch gegeven.</span></> : <span>Voor deze component is nog geen betrouwbare afzonderlijke uitleg beschikbaar. De onderstaande verwante karakters tonen waar de vorm voorkomt; de functie kan per karakter verschillen.</span>}
   </div>;
