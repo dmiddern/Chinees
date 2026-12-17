@@ -12,7 +12,8 @@
     "check:hsk4": "node scripts/check-hsk4-translations.mjs",
     "prepare:fonts": "node scripts/prepare-fonts.mjs",
     "prepare:script": "node scripts/prepare-script.mjs",
-    "predev": "npm run prepare:script && npm run prepare:hanzi"
+    "predev": "npm run prepare:script && npm run prepare:hanzi",
+    "prepare:components": "node scripts/prepare-components.mjs"
   },
   "dependencies": {
     "hanzi-writer": "3.7.3",
