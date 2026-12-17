@@ -23,7 +23,7 @@ export function wordReadings(word: Word): Reading[] {
       if(suffix)offset++;
       // Keep neutral syllables as listed. Normalize contextual 一/不 to their lexical tones.
       const tone=unit.tone==="5"?5:base.length===units.length?base[i].tone:Number(unit.tone);
-      aligned.push({character,spelling:suffix?unit.spelling.slice(0,-1):unit.spelling,tone});
+      aligned.push({character,spelling:unit.spelling,tone});
     }
     if(offset!==chars.length||aligned.length!==units.length)continue;
     for(const reading of aligned)found.set(reading.character+":"+reading.spelling+":"+reading.tone,reading);
