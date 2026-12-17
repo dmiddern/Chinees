@@ -43,6 +43,7 @@ interface Settings {
   showSandhi: boolean;
   dailyGoal: number;
   levels: HskLevel[];
+  explorerLevels: HskLevel[] | null;
   direction: Direction;
   speechRate: number;
   drawingPrecision: "relaxed" | "normal" | "precise";
@@ -81,6 +82,7 @@ const defaultSettings: Settings = {
   showSandhi: true,
   dailyGoal: DEFAULT_DAILY_GOAL,
   levels: [1],
+  explorerLevels: null,
   direction: "zh-nl",
   speechRate: 0.72,
   drawingPrecision: "normal",
@@ -135,7 +137,8 @@ function App() {
   const [settings, setSettings] = useState<Settings>(() => {
     const stored = loadSettings(defaultSettings);
     const scale = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.min(140, Math.max(80, value)) : 100;
-    return { ...stored, scriptMode: stored.scriptMode === "traditional" ? "traditional" : "simplified", dailyGoal: normalizeDailyGoal(stored.dailyGoal), chineseFont: normalizeChineseFont(stored.chineseFont), tonePalette: normalizeTonePalette(stored.tonePalette), hanziScale: scale(stored.hanziScale), pinyinScale: scale(stored.pinyinScale), randomFonts: Array.isArray(stored.randomFonts) ? [...new Set(stored.randomFonts.map(normalizeChineseFont))] : [] };
+    const explorerLevels = Array.isArray(stored.explorerLevels) ? hskLevels.filter(level => stored.explorerLevels?.includes(level)) : null;
+    return { ...stored, explorerLevels: explorerLevels?.length ? explorerLevels : null, scriptMode: stored.scriptMode === "traditional" ? "traditional" : "simplified", dailyGoal: normalizeDailyGoal(stored.dailyGoal), chineseFont: normalizeChineseFont(stored.chineseFont), tonePalette: normalizeTonePalette(stored.tonePalette), hanziScale: scale(stored.hanziScale), pinyinScale: scale(stored.pinyinScale), randomFonts: Array.isArray(stored.randomFonts) ? [...new Set(stored.randomFonts.map(normalizeChineseFont))] : [] };
   });
   setScriptMode(settings.scriptMode);
   const [dailySets, setDailySets] = useState<DailySetMap>(() => loadDailySets());
@@ -485,7 +488,7 @@ function App() {
         ))}
       </nav>}
 
-      {explorer && <CharacterExplorer words={words} progress={progress} scriptMode={settings.scriptMode} initialWord={explorer.word} onClose={() => setExplorer(null)} />}
+      {explorer && <CharacterExplorer words={words} levels={settings.explorerLevels ?? settings.levels} scriptMode={settings.scriptMode} initialWord={explorer.word} onClose={() => setExplorer(null)} />}
       {selectedWord && (
         <WordSheet
           word={selectedWord}
@@ -2505,9 +2508,9 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
   settings: Settings; theme: ThemePreference; onThemeChange: (theme: ThemePreference) => void;
   onChange: (patch: Partial<Settings>) => void; onToggleLevel: (level: HskLevel) => void; onReset: () => void;
 }) {
-  type Screen = "levels" | "daily" | "practice" | "theme" | "fonts" | "size" | "tones" | "audio" | "writing" | "prompt" | "data" | "about";
+  type Screen = "levels" | "explorer" | "daily" | "practice" | "theme" | "fonts" | "size" | "tones" | "audio" | "writing" | "prompt" | "data" | "about";
   const [screen, setScreen] = useState<Screen | null>(null);
-  const titles: Record<Screen, string> = { levels: "HSK-niveaus", daily: "Daglijsten", practice: "Oefenvoorkeuren", theme: "Thema", fonts: "Chinese lettertypes", size: "Tekstgrootte", tones: "Tonen en hints", audio: "Uitspraak en audio", writing: "Schrijfoefeningen", prompt: "ChatGPT-prompt", data: "Gegevens en back-up", about: "Over de app" };
+  const titles: Record<Screen, string> = { levels: "HSK-niveaus", explorer: "Karakterverkenner", daily: "Daglijsten", practice: "Oefenvoorkeuren", theme: "Thema", fonts: "Chinese lettertypes", size: "Tekstgrootte", tones: "Tonen en hints", audio: "Uitspraak en audio", writing: "Schrijfoefeningen", prompt: "ChatGPT-prompt", data: "Gegevens en back-up", about: "Over de app" };
   const themeName = { system: "Systeem", light: "Licht", dark: "Donker" }[theme];
   const row = (id: Screen, icon: string, value?: string) => <SettingsRow label={titles[id]} icon={icon} value={value} onClick={() => setScreen(id)} />;
   return <div className="page settings-page settings-native">
@@ -2518,6 +2521,7 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
     {!screen && <>
       <SettingsGroup title="Leren">
         {row("levels", "levels", settings.levels.map(level => "HSK " + level).join(", "))}
+        {row("explorer", "explorer", settings.explorerLevels ? settings.explorerLevels.map(level => "HSK " + level).join(", ") : "Volgt HSK-niveaus")}
         {row("daily", "daily", settings.dailyGoal + " woorden")}
         {row("practice", "practice", directionLabels[settings.direction] || "Aangepast")}
       </SettingsGroup>
@@ -2540,6 +2544,22 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
       
     </>}
     {screen === "levels" && <section className="settings-card"><div className="level-selector left">{hskLevels.map(level => <button type="button" key={level} aria-pressed={settings.levels.includes(level)} className={settings.levels.includes(level) ? "active" : ""} onClick={() => onToggleLevel(level)}>HSK {level}</button>)}</div></section>}
+    {screen === "explorer" && <>
+      <SettingsGroup title="Woordenschat">
+        <SettingsToggle label="Volg actieve HSK-niveaus" description="Gebruik automatisch dezelfde niveaus als bij Leren." checked={settings.explorerLevels === null} onChange={follow => onChange({ explorerLevels: follow ? null : [...settings.levels] })}/>
+      </SettingsGroup>
+      <SettingsGroup title="HSK-niveaus voor verbanden">
+        <div className="settings-choice-list">{hskLevels.map(level => {
+          const selected = (settings.explorerLevels ?? settings.levels).includes(level);
+          return <button type="button" key={level} aria-pressed={selected} disabled={settings.explorerLevels === null || (selected && settings.explorerLevels.length === 1)} onClick={() => {
+            const current = settings.explorerLevels ?? settings.levels;
+            const next = hskLevels.filter(item => item === level ? !selected : current.includes(item));
+            if (next.length) onChange({ explorerLevels: next });
+          }}>HSK {level}<span>{selected ? "✓" : ""}</span></button>;
+        })}</div>
+      </SettingsGroup>
+      <p className="settings-footnote">Alle woorden uit deze niveaus tellen mee, ongeacht je leerresultaten. Deze keuze verandert je oefeningen en daglijsten niet.</p>
+    </>}
     {screen === "daily" && <section className="settings-card"><label><span><strong>Woorden per daglijst</strong><small>{settings.dailyGoal}</small></span><input type="range" min="5" max="50" step="5" value={settings.dailyGoal} onChange={event => onChange({ dailyGoal: normalizeDailyGoal(Number(event.target.value)) })}/></label><p className="settings-footnote">Alleen voor nieuwe daglijsten.</p></section>}
     {screen === "practice" && <section className="settings-card"><div className="settings-choice-list">{directions.map(direction => <button type="button" key={direction} aria-pressed={settings.direction === direction} onClick={() => onChange({ direction })}>{directionLabels[direction] || direction}<span>{settings.direction === direction ? "✓" : ""}</span></button>)}</div></section>}
     {screen === "theme" && <section className="settings-card settings-choice-list">{(["system","light","dark"] as const).map(item => <button type="button" key={item} aria-pressed={theme === item} onClick={() => onThemeChange(item)}>{{ system: "Volg systeeminstellingen", light: "Licht", dark: "Donker" }[item]}<span>{theme === item ? "✓" : ""}</span></button>)}</section>}
