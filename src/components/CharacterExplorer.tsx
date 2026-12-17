@@ -138,7 +138,6 @@ export default function CharacterExplorer({words, levels, scriptMode, initialWor
             {related.length>limit&&<button type="button" className="button secondary-button explorer-load" onClick={()=>setLimit(n=>n+24)}>Meer tonen</button>}
           </section>
         </>}
-        <p className="explorer-note">Visuele onderdelen, niet noodzakelijk dezelfde betekenis of uitspraak. <a href="/licenses/character-components.txt" target="_blank" rel="noreferrer">Bron</a></p>
       </div>
     </div>
   </dialog>;
