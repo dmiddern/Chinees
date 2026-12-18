@@ -1721,3 +1721,15 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
   margin-top:20px;
   flex-shrink:0;
 }
+
+/* Keep supplemental corpus examples behind a compact action in the existing modal. */
+.examples-header-actions{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.examples-modal-header .examples-extra-label,.examples-extra-info .examples-extra-label{font-size:13px;font-weight:650;line-height:1.2;padding:6px 10px;border:1px solid var(--border,#ddd);border-radius:8px;background:var(--surface,#fff);color:var(--primary,inherit);white-space:nowrap;cursor:pointer}
+.examples-extra-label:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.examples-extra-info{display:flex;flex-direction:column;gap:5px;padding:14px 0 8px;font-size:13px;color:var(--secondary,#777)}
+.examples-extra-info strong{color:inherit;font-weight:650}
+.examples-extra-info p{margin:8px 0;line-height:1.4}
+.examples-extra-source{font-size:11px;color:var(--secondary,#777);line-height:1.5;overflow-wrap:anywhere}
+.examples-extra-source a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.examples-language-tag{font-size:11px;color:var(--secondary,#777);font-weight:700;margin-right:4px}
+.examples-modal-header > div:first-child{min-width:0;overflow-wrap:anywhere}

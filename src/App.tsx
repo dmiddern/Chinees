@@ -28,6 +28,8 @@ import { searchWords } from "./lib/search";
 import { addCustomWord, loadCustomWords, type NewCustomWord } from "./lib/customWords";
 import { speakMandarin } from "./lib/speech";
 import { curatedExamplesForWord, examplesForWord } from "./lib/wordExamples";
+import type { ContextualWordExample } from "./lib/wordExamples";
+import { extraExamplesForWord, tatoebaSentenceUrl, type TatoebaExample } from "./lib/tatoebaExamples";
 import type { Direction, HskLevel, ProgressMap, Skill, Word } from "./types";
 
 type Tab = "home" | "learn" | "guide" | "words" | "lists" | "write" | "sentences" | "settings";
@@ -1850,18 +1852,49 @@ function WordExampleCard({ word, speechRate }: { word: Word; speechRate: number 
   const [open, setOpen] = useState(false);
   const [writingCharacter, setWritingCharacter] = useState<string | null>(null);
   const examples = examplesForWord(word);
+  const [extraOpen, setExtraOpen] = useState(false);
+  const [extraState, setExtraState] = useState<"loading" | "ready" | "error">("loading");
+  const [extraExamples, setExtraExamples] = useState<TatoebaExample[]>([]);
+  const [retry, setRetry] = useState(0);
+  const sentenceKey = (text: string) => text.replace(/[^\u3400-\u9fff]/g, "");
+  const shownExamples: (ContextualWordExample & { tatoeba?: TatoebaExample })[] = extraOpen
+    ? extraExamples.filter(example => !examples.some(existing => sentenceKey(existing.chinese) === sentenceKey(example.chinese)))
+      .map(example => ({ chinese: example.chinese, pinyin: example.pinyin, dutch: example.translation, tatoeba: example }))
+    : examples;
+
+  function closeExamples() {
+    setWritingCharacter(null);
+    setExtraOpen(false);
+    setOpen(false);
+  }
+
+  useEffect(() => {
+    if (!open || !extraOpen) return;
+    let active = true;
+    setExtraState("loading");
+    extraExamplesForWord(word).then(result => {
+      if (!active) return;
+      setExtraExamples(result);
+      setExtraState("ready");
+    }).catch(() => {
+      if (active) setExtraState("error");
+    });
+    return () => { active = false; };
+  }, [open, extraOpen, word.id, retry]);
+
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         if (writingCharacter) setWritingCharacter(null);
+        else if (extraOpen) setExtraOpen(false);
         else setOpen(false);
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, writingCharacter]);
+  }, [open, writingCharacter, extraOpen]);
 
   return (
     <>
@@ -1870,17 +1903,28 @@ function WordExampleCard({ word, speechRate }: { word: Word; speechRate: number 
         <MonoIcon name="words" size={22} /><span>Zinnen</span>
       </button>
       {open && createPortal(
-        <div className="examples-modal-backdrop" onClick={() => { setWritingCharacter(null); setOpen(false); }}>
+        <div className="examples-modal-backdrop" onClick={closeExamples}>
           <section className="examples-modal" role="dialog" aria-modal="true"
-            aria-label={`Voorbeelden voor ${displayWordHanzi(word)}`} onClick={(event) => event.stopPropagation()}>
+            aria-label={`${extraOpen ? "Extra voorbeelden" : "Voorbeelden"} voor ${displayWordHanzi(word)}`} onClick={(event) => event.stopPropagation()}>
             <header className="examples-modal-header">
-              <div><h2>Voorbeelden · {displayWordHanzi(word)}</h2><span><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/> · {word.meaningNl}</span></div>
-              <button type="button" onClick={() => { setWritingCharacter(null); setOpen(false); }} aria-label="Sluiten">×</button>
+              <div><h2>{extraOpen ? "Extra" : "Voorbeelden"} · {displayWordHanzi(word)}</h2><span><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/> · {word.meaningNl}</span></div>
+              <div className="examples-header-actions">
+                {extraOpen ? <button type="button" className="examples-extra-label" onClick={() => { setWritingCharacter(null); setExtraOpen(false); }} aria-label="Terug naar voorbeelden">‹ Zinnen</button>
+                  : !word.custom && <button type="button" className="examples-extra-label" onClick={() => { setExtraState("loading"); setExtraOpen(true); }} aria-label="Extra voorbeeldzinnen openen">Extra</button>}
+                <button type="button" onClick={closeExamples} aria-label="Sluiten">×</button>
+              </div>
             </header>
             <div className="examples-modal-body">
-              {examples.map((example, index) => (
+              {extraOpen && <div className="examples-extra-info">
+                <strong>HSK {word.level} · Tatoeba</strong>
+                <span>Geselecteerd op woordenschatniveau. Nederlands waar beschikbaar, anders Engels.</span>
+                {extraState === "loading" && <p role="status">Extra zinnen laden…</p>}
+                {extraState === "error" && <p role="alert">Extra zinnen konden niet worden geladen. <button type="button" className="examples-extra-label" onClick={() => setRetry(value => value + 1)}>Opnieuw</button></p>}
+                {extraState === "ready" && shownExamples.length === 0 && <p>Geen extra zinnen gevonden binnen dit HSK-niveau.</p>}
+              </div>}
+              {(!extraOpen || extraState === "ready") && shownExamples.map((example, index) => (
                 <section className="examples-modal-item" key={`${example.chinese}-${index}`}>
-                  {(example.meaning || examples.length > 1) && <div className="examples-modal-number">{example.meaning ?? `Betekenis of gebruik ${index + 1}`}{example.reading ? ` · ${example.reading}` : ""}</div>}
+                  {!extraOpen && (example.meaning || examples.length > 1) && <div className="examples-modal-number">{example.meaning ?? `Betekenis of gebruik ${index + 1}`}{example.reading ? ` · ${example.reading}` : ""}</div>}
                   <div className="examples-modal-sentence">
                     <div className="examples-modal-hanzi" lang={scriptLang()}>
                       {[...displayHanzi(example.chinese)].map((char, i) => /[\u3400-\u9fff]/.test(char)
@@ -1893,11 +1937,18 @@ function WordExampleCard({ word, speechRate }: { word: Word; speechRate: number 
                       aria-label="Luister naar deze voorbeeldzin"><MonoIcon name="speaker" size={21}/></button>
                   </div>
                   <p className="examples-modal-pinyin"><TonePinyin hanzi={example.chinese} pinyin={example.pinyin}/></p>
-                  <p className="examples-modal-translation">{example.dutch}</p>
+                  <p className="examples-modal-translation" lang={example.tatoeba?.language ?? "nl"}>{example.tatoeba?.language === "en" && <span className="examples-language-tag">EN </span>}{example.dutch}</p>
+                  {example.tatoeba && <div className="examples-extra-source">
+                    <a href={tatoebaSentenceUrl(example.tatoeba.id)} target="_blank" rel="noopener noreferrer">Tatoeba: {example.tatoeba.author || "bijdragers"}</a>
+                    {" · "}<a href={tatoebaSentenceUrl(example.tatoeba.translationId)} target="_blank" rel="noopener noreferrer">Vertaling: {example.tatoeba.translationAuthor || "bijdragers"}</a>
+                    {example.tatoeba.pinyinAuthor && ` · Pinyin: ${example.tatoeba.pinyinAuthor}`}
+                    {example.tatoeba.simplifiedAuthor && ` · Vereenvoudigd: ${example.tatoeba.simplifiedAuthor}`}
+                  </div>}
                   {example.gloss && <p className="examples-modal-gloss">{displayHanzi(example.gloss)}</p>}
                   {example.grammar && <div className="examples-modal-grammar"><strong>Grammatica en gebruik</strong><p>{displayHanzi(example.grammar)}</p></div>}
                 </section>
               ))}
+              {extraOpen && extraState === "ready" && shownExamples.length > 0 && <p className="examples-extra-source">Bron: <a href="https://tatoeba.org" target="_blank" rel="noopener noreferrer">Tatoeba</a> · <a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noopener noreferrer">CC BY 2.0 FR</a>. Chinees in vereenvoudigd schrift; pinyin met toonmarkeringen. Niveau en lezingen zijn automatisch geselecteerd.</p>}
             </div>
             {writingCharacter && <div className="examples-writing-overlay" onClick={() => setWritingCharacter(null)}>
               <div className="examples-writing-panel" onClick={(event) => event.stopPropagation()}>
