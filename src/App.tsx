@@ -3,7 +3,7 @@ import { applyPinyinTone, applyPinyinUmlaut } from "./lib/pinyinInput";
 import TonePinyin from "./components/TonePinyin";
 import CharacterExplorer, { ExplorerIcon } from "./components/CharacterExplorer";
 import SoundExplorer, { SoundIcon } from "./components/SoundExplorer";
-import { acceptedWordPinyin, baseHanziTones, basePinyin, formLabels, answerLabels, promptForms, availableAnswers, directionParts, makeDirection, isFlexible, checkSpelling, checkTones, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones, dailyHanziTones } from "./lib/practiceDirections";
+import { acceptedWordPinyin, baseHanziTones, basePinyin, formLabels, answerLabels, promptForms, availableAnswers, directionParts, makeDirection, isFlexible, checkSpelling, checkTones, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones, normalizePinyin, pinyinToneSegments, dailyHanziTones } from "./lib/practiceDirections";
 import type { PromptForm, AnswerForm } from "./lib/practiceDirections";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ChineseFontSettings, { applyChineseFont, normalizeChineseFont, fontLabel, preloadChineseFonts, exerciseFont, type ChineseFontId } from "./components/ChineseFontSettings";
@@ -915,6 +915,13 @@ function AnswerStatusItem({ label, status }: {label: string; status: AnswerStatu
   </span>;
 }
 
+// Show the submitted reading, not the dictionary's tones or natural pronunciation.
+function FeedbackPinyin({ value, reference, toneColors }: {value: string; reference?: string; toneColors: boolean}) {
+  const pinyin = displayPinyinTones(value, reference);
+  if (!toneColors || !normalizePinyin(pinyin)) return <>{pinyin}</>;
+  return <>{pinyinToneSegments(pinyin).map((part, index) => <span key={index} style={{color: /[a-zü]/i.test(part.text.normalize("NFD")) ? "var(--tone-" + part.tone + ")" : undefined}}>{part.text}</span>)}</>;
+}
+
 function Learn({
   onExplore,
   onSoundExplore,
@@ -1288,6 +1295,13 @@ function Learn({
   const rawToneDraft = separateTone ? toneInput : pending?.input ?? "";
   const toneDraft = rawToneDraft.length === toneParts.length ? rawToneDraft : "";
   const toneSelection = toneParts.map((_, index) => toneDraft[index] || "0").join("");
+  const enteredPronunciation = flexible && currentResult && currentResult.reason !== "revealed"
+    ? needsPinyin && currentResult.input?.trim() && (!currentResult.pinyinCorrect || (needsTone && !currentResult.toneCorrect))
+      ? currentResult.input
+      : separateTone && !currentResult.toneCorrect && currentResult.tones?.trim()
+        ? toneExerciseAnswer(toneParts, currentResult.tones) || currentResult.tones
+        : ""
+    : "";
   const feedbackInput = currentResult?.input ?? pinyinInput;
   const feedback = !flexible && currentResult?.reason !== "revealed" && pinyinCorrect === false ? pinyinFeedback(feedbackInput, promptMatches.flatMap(acceptedWordPinyin)) : null;
   const literal = literalMeaning(word);
@@ -1424,11 +1438,10 @@ function Learn({
               {(currentResult?.reason === "meaning" || currentResult?.reason === "combined") && needsMeaning && !currentResult.meaningCorrect && <p className="answer-meaning-correction">{currentResult.meaning?.trim() ? <>Jouw antwoord: <b>{currentResult.meaning}</b></> : "Nederlands niet ingevuld"}</p>}
               {currentResult?.reason === "combined" && needsPinyin && !currentResult.input?.trim() && <p className="answer-meaning-correction">Pinyin niet ingevuld</p>}
               {currentResult?.reason === "combined" && needsWriting && !currentResult.writingMistakes?.length && <p className="answer-meaning-correction">汉字 niet ingevuld</p>}
-              {flexible && currentResult?.reason !== "revealed" && currentResult?.input && !currentResult.pinyinCorrect && <p className="answer-meaning-correction">Jouw pinyin: <b>{currentResult.input}</b></p>}
-              {flexible && currentResult?.reason !== "revealed" && currentResult?.tones && !currentResult.toneCorrect && <p className="answer-meaning-correction">Jouw tonen: <b>{currentResult.tones}</b></p>}
+              {enteredPronunciation && <p className="answer-meaning-correction">Jouw antwoord: <b><FeedbackPinyin value={enteredPronunciation} reference={basePinyin(word.hanzi, word.pinyin)} toneColors={settings.toneColors}/></b></p>}
               {feedback && currentResult?.reason !== "revealed" && <section className="pinyin-feedback-error" aria-label="Antwoord verbeteren">
-                <p>Jouw antwoord: <b>{displayPinyinTones(feedbackInput, feedback.expected)}</b></p>
-                <p>Juiste antwoord: <b>{displayPinyinTones(feedback.expected)}</b></p>
+                <p>Jouw antwoord: <b><FeedbackPinyin value={feedbackInput} reference={feedback.expected} toneColors={settings.toneColors}/></b></p>
+                <p>Juiste antwoord: <b><FeedbackPinyin value={feedback.expected} toneColors={settings.toneColors}/></b></p>
                 {feedback.details.length > 0 && <details><summary>Toelichting</summary><ul>{feedback.details.map((detail,index) => <li key={index}>{detail}</li>)}</ul></details>}
               </section>}
               {promptMatches.length > 1 && <details><summary>Geldige opgeslagen antwoorden</summary>{promptMatches.map(candidate => <p key={candidate.id}>{displayWordHanzi(candidate)} · {candidate.pinyin} · {candidate.meaningNl}</p>)}</details>}
