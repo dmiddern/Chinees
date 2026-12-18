@@ -501,6 +501,8 @@ function App() {
       {selectedWord && (
         <WordSheet
           word={selectedWord}
+          settings={settings}
+          onSettingsChange={updateSettings}
           onExplore={() => openExplorer(selectedWord)}
           onSoundExplore={() => openSoundExplorer(selectedWord)}
           progress={progress[selectedWord.id] || emptyWordProgress()}
@@ -2613,6 +2615,8 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
 
 function WordSheet({
   word,
+  settings,
+  onSettingsChange,
   onExplore,
   onSoundExplore,
   progress,
@@ -2624,6 +2628,8 @@ function WordSheet({
   onNotesChange,
 }: {
   word: Word;
+  settings: Settings;
+  onSettingsChange: (patch: Partial<Settings>) => void;
   onExplore: () => void;
   onSoundExplore: () => void;
   progress: ReturnType<typeof emptyWordProgress>;
@@ -2634,13 +2640,29 @@ function WordSheet({
   onWrite: () => void;
   onNotesChange: (notes: string) => void;
 }) {
-  const hanziStyle = { "--characters": Math.max([...word.hanzi].length, 1) } as React.CSSProperties;
+  const [quickFont, setQuickFont] = useState<QuickFontMode>("normal");
+  const visibleHanzi = displayWordHanzi(word);
+  const hanziStyle = {
+    "--characters": Math.max([...visibleHanzi].length, 1),
+    ...(quickFont !== "normal" ? { "--hanzi-font": exerciseFont([quickFont], "") } : {}),
+  } as React.CSSProperties;
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <article className="word-sheet" onClick={(event) => event.stopPropagation()}>
-        <button className="sheet-close" onClick={onClose} aria-label="Sluiten">×</button>
-        <span className="level-chip">{levelLabel(word.level)}</span>
-        <div className="sheet-hanzi" style={hanziStyle}>{displayWordHanzi(word)}</div>
+        <header style={{ display: "grid", gridTemplateColumns: "minmax(max-content, 1fr) auto minmax(38px, 1fr)", alignItems: "center", gap: 4 }}>
+          <div className="display-controls" role="group" aria-label="Weergave">
+            <ToneHintSwitch enabled={settings.toneHints} onChange={toneHints => onSettingsChange({ toneHints })}/>
+            <SandhiSwitch enabled={settings.showSandhi} onChange={showSandhi => onSettingsChange({ showSandhi })}/>
+            <ScriptSwitch mode={settings.scriptMode} onChange={scriptMode => onSettingsChange({ scriptMode })}/>
+            <QuickFontSwitch mode={quickFont} defaultFont={settings.chineseFont} random={false} onChange={mode => {
+              if (mode !== "normal") preloadChineseFonts([mode]);
+              setQuickFont(mode);
+            }}/>
+          </div>
+          <span className="level-chip">{levelLabel(word.level)}</span>
+          <button type="button" className="sheet-close" style={{ position: "static", justifySelf: "end" }} onClick={onClose} aria-label="Sluiten">×</button>
+        </header>
+        <div key={word.id + ":" + settings.scriptMode} className="sheet-hanzi" style={hanziStyle}>{visibleHanzi}</div>
         <div className="sheet-pinyin"><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/></div>
         <div className="sheet-meaning" lang="nl">{word.meaningNl}</div>
         <div className="literal-meaning sheet-literal"><span>Letterlijk</span>{displayHanzi(literalMeaning(word))}</div>
