@@ -1651,6 +1651,8 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 /* Consistent, compact answer feedback for every practice direction. */
 .learn-page .answer-status-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;margin:3px 0 7px;width:100%}
 .answer-status-item{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid currentColor;border-radius:8px;padding:4px 8px;min-height:27px;font-size:12px;line-height:1.2;font-weight:650;box-sizing:border-box}
+button.answer-status-item{font-family:inherit;cursor:pointer;min-height:36px;touch-action:manipulation;transition:background .15s,transform .15s}
+button.answer-status-item:active{transform:scale(.97)}
 .answer-status-item>svg{width:16px;height:16px;flex-shrink:0}
 .answer-status-item.correct{color:#39705d;background:#39705d0c}
 .answer-status-item.incorrect{color:#a24538;background:#a245380c}

@@ -1,4 +1,4 @@
-import { exerciseKey, writingIsAccepted, recordPracticeResult, sessionScore, sessionMistakes, saveLastMistakes, loadLastMistakes, type PracticeScore, type ResultReason, type PracticeResult } from "./lib/practiceResults";
+import { exerciseKey, writingIsAccepted, recordPracticeResult, resultForms, resultGrade, toggleResultGrade, sessionScore, sessionMistakes, saveLastMistakes, loadLastMistakes, type PracticeScore, type ResultReason, type PracticeResult } from "./lib/practiceResults";
 import { applyPinyinTone, applyPinyinUmlaut } from "./lib/pinyinInput";
 import TonePinyin from "./components/TonePinyin";
 import CharacterExplorer, { ExplorerIcon } from "./components/CharacterExplorer";
@@ -23,7 +23,7 @@ import { createCustomList, saveMistakesAsList, loadCustomLists, saveCustomLists,
 import { exercisesForArticle, relatedWordsForArticle } from "./lib/course";
 import { clearDailySets, createDailySet, loadDailySets, localDateKey, saveDailySets, type DailySet, type DailySetMap } from "./lib/dailySets";
 import { changeLearningDirection, createLearningSession, advanceLearningSession, loadLearningSession, saveLearningSession, sessionMatches, type LearningSession } from "./lib/learningSession";
-import { emptyWordProgress, loadProgress, loadSettings, saveProgress, saveSettings, updateSkill } from "./lib/progress";
+import { emptyWordProgress, loadProgress, loadSettings, saveProgress, saveSettings, updateSkill, correctPracticeProgress } from "./lib/progress";
 import { searchWords } from "./lib/search";
 import { addCustomWord, loadCustomWords, type NewCustomWord } from "./lib/customWords";
 import { speakMandarin } from "./lib/speech";
@@ -277,8 +277,8 @@ function App() {
     setInstallPrompt(null);
   }
 
-  function rate(wordId: number, skill: Skill, correct: boolean, direction?: Direction, directionCorrect = correct) {
-    setProgress((current) => updateSkill(current, wordId, skill, correct, direction, directionCorrect));
+  function rate(wordId: number, skill: Skill, correct: boolean, direction?: Direction, directionCorrect = correct, reviewedAt?: number) {
+    setProgress((current) => updateSkill(current, wordId, skill, correct, direction, directionCorrect, reviewedAt));
   }
 
   function generateDailySet() {
@@ -390,6 +390,7 @@ function App() {
             settings={settings}
             onSessionChange={setLearningSession}
             onRate={rate}
+            onCorrectResult={(previous, corrected) => setProgress(current => correctPracticeProgress(current, previous, corrected))}
             lists={customLists}
             onSaveBookmarkChanges={(wordId, selectedIds, pendingLists) => {
               setCustomLists((current) => {
@@ -908,14 +909,19 @@ function PracticeScoreCard({ score, unit = "woorden" }: { score: PracticeScore; 
 }
 
 type AnswerStatus = "correct" | "incorrect" | "unanswered" | "revealed";
-function AnswerStatusItem({ label, status }: {label: string; status: AnswerStatus}) {
+function AnswerStatusItem({ label, status, onToggle }: {label: string; status: AnswerStatus; onToggle?: () => void}) {
   const description = {correct:"correct", incorrect:"fout", unanswered:"niet ingevuld", revealed:"antwoord getoond"}[status];
-  return <span className={"answer-status-item " + status} aria-label={status === "revealed" ? description : label + ": " + description} title={status === "revealed" ? description : label + ": " + description}>
+  const accessibleLabel = status === "revealed" ? description : label + ": " + description;
+  const content = <>
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {status === "correct" ? <><circle cx="10" cy="10" r="8"/><path d="m6 10 2.7 2.7L14 7.5"/></> : status === "incorrect" ? <><circle cx="10" cy="10" r="8"/><path d="m7 7 6 6m0-6-6 6"/></> : status === "revealed" ? <><path d="M2 10s3-5.5 8-5.5 8 5.5 8 5.5-3 5.5-8 5.5S2 10 2 10Z"/><circle cx="10" cy="10" r="2.3"/></> : <><circle cx="10" cy="10" r="8"/><path d="M6.5 10h7"/></>}
     </svg>
     <span>{label}</span>
-  </span>;
+  </>;
+  const className = "answer-status-item " + status;
+  return onToggle
+    ? <button type="button" className={className} aria-label={accessibleLabel} aria-pressed={status === "correct"} title={accessibleLabel + " · tik om te wijzigen"} onClick={onToggle}>{content}</button>
+    : <span className={className} aria-label={accessibleLabel} title={accessibleLabel}>{content}</span>;
 }
 
 // Show the submitted reading, not the dictionary's tones or natural pronunciation.
@@ -937,6 +943,7 @@ function Learn({
   settings,
   onSessionChange,
   onRate,
+  onCorrectResult,
   lists,
   onSaveBookmarkChanges,
   onExit,
@@ -951,7 +958,8 @@ function Learn({
   session: LearningSession | null;
   settings: Settings;
   onSessionChange: (session: LearningSession) => void;
-  onRate: (id: number, skill: Skill, correct: boolean, direction?: Direction, directionCorrect?: boolean) => void;
+  onRate: (id: number, skill: Skill, correct: boolean, direction?: Direction, directionCorrect?: boolean, reviewedAt?: number) => void;
+  onCorrectResult: (previous: PracticeResult, corrected: PracticeResult) => void;
   lists: CustomWordList[];
   onSaveBookmarkChanges: (wordId: number, selectedIds: string[], pendingLists: CustomWordList[]) => void;
   onExit: () => void;
@@ -1007,12 +1015,27 @@ function Learn({
     input.setSelectionRange(edit.cursor, edit.cursor);
   }
   const currentResult = session?.results?.[session.index];
-  const pinyinCorrect = currentResult?.pinyinCorrect ?? (currentResult?.reason === "pinyin" || currentResult?.reason === "tone" ? currentResult.correct : null);
+  const pinyinCorrect = currentResult ? resultGrade(currentResult, toneOnly ? "tone" : "pinyin") : null;
+  function toggleGrade(form: AnswerForm) {
+    if (!session || !currentResult) return;
+    const updated = toggleResultGrade(session, form);
+    if (updated === session) return;
+    const corrected = updated.results?.[session.index];
+    if (!corrected) return;
+    onCorrectResult(currentResult, corrected);
+    onSessionChange(updated);
+  }
   const [mistakesSaved, setMistakesSaved] = useState(false);
   useEffect(() => setMistakesSaved(false), [session?.id]);
   function recordOutcome(correct: boolean, reason: ResultReason, details: Pick<PracticeResult,"input" | "writingMistakes" | "meaning" | "meaningCorrect" | "answerWordId"> = {}) {
-    if (!session) return session;
+    if (!session || session.results?.[session.index]) return session;
     const exercise = session.queue[session.index];
+    const reviewedAt = Date.now();
+    const reviewBefore = progress[exercise.wordId] || emptyWordProgress();
+    const record = (correct: boolean, reason: ResultReason, data: Parameters<typeof recordPracticeResult>[3] = {}) =>
+      recordPracticeResult(session, correct, reason, { ...data, reviewBefore, reviewedAt });
+    const rateResult = (skill: Skill, passed: boolean, direction?: Direction, directionCorrect = passed) =>
+      onRate(exercise.wordId, skill, passed, direction, directionCorrect, reviewedAt);
     const promptWord = words.find(candidate => candidate.id === exercise.wordId);
     const candidates = (combined || flexible) && promptWord ? matchingPromptWords(promptWord, exercise.direction, words) : [];
     // The stroke quiz fixes the written word. With two text answers, accept any matching reading and meaning of the same word.
@@ -1028,7 +1051,7 @@ function Learn({
       const writingMistakes = details.writingMistakes ?? pending?.writingMistakes;
       const writingCorrect = !needsWriting || writingIsAccepted(writingMistakes || []);
       const correct = reason !== "revealed" && grades.spelling && grades.tone && grades.meaning && writingCorrect;
-      const updated = recordPracticeResult(session, correct, reason === "revealed" ? reason : "combined", {
+      const updated = record(correct, reason === "revealed" ? reason : "combined", {
         ...details, input: needsPinyin ? pinyinInput : undefined, pinyinCorrect: needsPinyin ? grades.spelling : undefined,
         tones: needsTone ? (needsPinyin ? pinyinInput : toneInput) : undefined, toneCorrect: needsTone ? grades.tone : undefined,
         meaning: needsMeaning ? meaningInput : undefined, meaningCorrect: needsMeaning ? grades.meaning : undefined,
@@ -1039,7 +1062,7 @@ function Learn({
         if (needsMeaning) skills.push(["meaning", grades.meaning]);
         if (needsPinyin || needsTone) skills.push(["pronunciation", grades.spelling && grades.tone]);
         if (needsWriting) skills.push(["writing", writingCorrect]);
-        skills.forEach(([skill, passed], index) => onRate(exercise.wordId, skill, reason !== "revealed" && passed, index === skills.length - 1 ? exercise.direction : undefined, correct));
+        skills.forEach(([skill, passed], index) => rateResult(skill, reason !== "revealed" && passed, index === skills.length - 1 ? exercise.direction : undefined, correct));
       }
       return updated;
     }
@@ -1052,17 +1075,17 @@ function Learn({
     const writingCorrect = writingIsAccepted(writingMistakes || []);
     const combinedCorrect = reason === "combined" && (!needsPinyin || pronunciationCorrect)
       && (!needsWriting || writingCorrect) && (!needsMeaning || meaningCorrect);
-    const updated = recordPracticeResult(session, combined ? combinedCorrect : correct, reason, combined ? {
+    const updated = record(combined ? combinedCorrect : correct, reason, combined ? {
       ...details, writingMistakes, input: pinyinInput, pinyinCorrect: needsPinyin && pinyinInput.trim() ? pronunciationCorrect : undefined,
       meaning: needsMeaning ? meaningInput : undefined, meaningCorrect: needsMeaning ? meaningCorrect : undefined, answerWordId: target?.id,
     } : details);
     if (updated !== session) {
       if (combined) {
-        if (needsMeaning) onRate(exercise.wordId, "meaning", meaningCorrect);
-        if (needsPinyin) onRate(exercise.wordId, "pronunciation", pronunciationCorrect, needsWriting ? undefined : exercise.direction, combinedCorrect);
-        if (needsWriting) onRate(exercise.wordId, "writing", writingCorrect, exercise.direction, combinedCorrect);
+        if (needsMeaning) rateResult("meaning", meaningCorrect);
+        if (needsPinyin) rateResult("pronunciation", pronunciationCorrect, needsWriting ? undefined : exercise.direction, combinedCorrect);
+        if (needsWriting) rateResult("writing", writingCorrect, exercise.direction, combinedCorrect);
       } else {
-        onRate(exercise.wordId, exercise.skill, correct, exercise.direction);
+        rateResult(exercise.skill, correct, exercise.direction);
       }
     }
     return updated;
@@ -1205,7 +1228,7 @@ function Learn({
     onSessionChange({
       ...activeSession,
       index: activeSession.index - 1,
-      revealed: !!activeSession.results?.[activeSession.index - 1] && (isFlexible(activeSession.results?.[activeSession.index - 1]?.direction) || isCombined(activeSession.results?.[activeSession.index - 1]?.direction) || activeSession.results?.[activeSession.index - 1]?.reason === "meaning" || activeSession.results?.[activeSession.index - 1]?.direction === "zh-tone"),
+      revealed: !!activeSession.results?.[activeSession.index - 1],
       promptMode: "character",
       ratings: {},
     });
@@ -1265,7 +1288,8 @@ function Learn({
         return;
       }
     }
-    onSessionChange(advanceLearningSession(activeSession));
+    const advanced = advanceLearningSession(activeSession);
+    onSessionChange({ ...advanced, revealed: !!advanced.results?.[advanced.index] });
   }
 
   function switchDirection(direction: Direction) {
@@ -1299,9 +1323,9 @@ function Learn({
   const toneDraft = rawToneDraft.length === toneParts.length ? rawToneDraft : "";
   const toneSelection = toneParts.map((_, index) => toneDraft[index] || "0").join("");
   const enteredPronunciation = flexible && currentResult && currentResult.reason !== "revealed"
-    ? needsPinyin && currentResult.input?.trim() && (!currentResult.pinyinCorrect || (needsTone && !currentResult.toneCorrect))
+    ? needsPinyin && currentResult.input?.trim() && (resultGrade(currentResult, "pinyin") !== true || (needsTone && resultGrade(currentResult, "tone") !== true))
       ? currentResult.input
-      : separateTone && !currentResult.toneCorrect && currentResult.tones?.trim()
+      : separateTone && resultGrade(currentResult, "tone") !== true && currentResult.tones?.trim()
         ? toneExerciseAnswer(toneParts, currentResult.tones) || currentResult.tones
         : ""
     : "";
@@ -1430,17 +1454,22 @@ function Learn({
             </>
           ) : (
             <div className="answer-block">
-              {currentResult && <div className="answer-status-row" role="status" aria-label="Antwoordresultaat">
-                {currentResult.reason === "revealed" ? <AnswerStatusItem label="Antwoord getoond" status="revealed"/> : <>
-                  {needsWriting && (currentResult.reason === "combined" || currentResult.reason === "writing") && <AnswerStatusItem label="汉字" status={currentResult.reason === "writing" ? (currentResult.correct ? "correct" : "incorrect") : !currentResult.writingMistakes?.length ? "unanswered" : writingIsAccepted(currentResult.writingMistakes) ? "correct" : "incorrect"}/>}
-                  {flexible && needsTone && <AnswerStatusItem label="Toon" status={currentResult.toneCorrect ? "correct" : !currentResult.tones?.trim() ? "unanswered" : "incorrect"}/>}
-                  {(needsPinyin || toneOnly) && (currentResult.reason === "combined" || currentResult.reason === "pinyin" || currentResult.reason === "tone") && <AnswerStatusItem label={toneOnly ? "Tonen" : "Pinyin"} status={pinyinCorrect === true ? "correct" : !currentResult.input?.trim() ? "unanswered" : "incorrect"}/>}
-                  {needsMeaning && (currentResult.reason === "meaning" || currentResult.reason === "combined") && <AnswerStatusItem label="NL" status={currentResult.meaningCorrect ? "correct" : !currentResult.meaning?.trim() ? "unanswered" : "incorrect"}/>}
-                </>}
+              {currentResult && <div className="answer-status-row" role="group" aria-label="Antwoordresultaat">
+                {currentResult.reason === "revealed" ? <AnswerStatusItem label="Antwoord getoond" status="revealed"/> : resultForms(currentResult.direction)
+                  .sort((a, b) => ["zh", "tone", "pinyin", "nl"].indexOf(a) - ["zh", "tone", "pinyin", "nl"].indexOf(b))
+                  .map(form => {
+                    const grade = resultGrade(currentResult, form);
+                    const answered = form === "zh" ? currentResult.reason === "writing" || !!currentResult.writingMistakes?.length
+                      : form === "nl" ? !!currentResult.meaning?.trim()
+                      : form === "tone" && !toneOnly ? !!currentResult.tones?.trim() : !!currentResult.input?.trim();
+                    const status = grade === true ? "correct" : currentResult.manualGrades?.[form] === false || answered ? "incorrect" : "unanswered";
+                    const label = { zh: "汉字", tone: toneOnly ? "Tonen" : "Toon", pinyin: "Pinyin", nl: "NL" }[form];
+                    return <AnswerStatusItem key={form} label={label} status={status} onToggle={() => toggleGrade(form)}/>;
+                  })}
               </div>}
-              {(currentResult?.reason === "meaning" || currentResult?.reason === "combined") && needsMeaning && !currentResult.meaningCorrect && <p className="answer-meaning-correction">{currentResult.meaning?.trim() ? <>Jouw antwoord: <b>{currentResult.meaning}</b></> : "Nederlands niet ingevuld"}</p>}
-              {currentResult?.reason === "combined" && needsPinyin && !currentResult.input?.trim() && <p className="answer-meaning-correction">Pinyin niet ingevuld</p>}
-              {currentResult?.reason === "combined" && needsWriting && !currentResult.writingMistakes?.length && <p className="answer-meaning-correction">汉字 niet ingevuld</p>}
+              {(currentResult?.reason === "meaning" || currentResult?.reason === "combined") && needsMeaning && resultGrade(currentResult, "nl") !== true && <p className="answer-meaning-correction">{currentResult.meaning?.trim() ? <>Jouw antwoord: <b>{currentResult.meaning}</b></> : "Nederlands niet ingevuld"}</p>}
+              {currentResult?.reason === "combined" && needsPinyin && resultGrade(currentResult, "pinyin") !== true && !currentResult.input?.trim() && <p className="answer-meaning-correction">Pinyin niet ingevuld</p>}
+              {currentResult?.reason === "combined" && needsWriting && resultGrade(currentResult, "zh") !== true && !currentResult.writingMistakes?.length && <p className="answer-meaning-correction">汉字 niet ingevuld</p>}
               {enteredPronunciation && <p className="answer-meaning-correction">Jouw antwoord: <b><FeedbackPinyin value={enteredPronunciation} reference={basePinyin(word.hanzi, word.pinyin)} toneColors={settings.toneColors}/></b></p>}
               {feedback && currentResult?.reason !== "revealed" && <section className="pinyin-feedback-error" aria-label="Antwoord verbeteren">
                 <p>Jouw antwoord: <b><FeedbackPinyin value={feedbackInput} reference={feedback.expected} toneColors={settings.toneColors}/></b></p>

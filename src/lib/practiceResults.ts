@@ -1,4 +1,5 @@
-import type { Direction } from "../types";
+import type { Direction, Skill, WordProgress } from "../types";
+import { directionParts, isFlexible, type AnswerForm } from "./practiceDirections";
 import type { LearningSession } from "./learningSession";
 
 export type ResultReason = "meaning" | "pinyin" | "tone" | "combined" | "writing" | "revealed" | "skipped";
@@ -15,6 +16,10 @@ export interface PracticeResult {
   toneCorrect?: boolean;
   answerWordId?: number;
   writingMistakes?: number[];
+  automaticCorrect?: boolean;
+  manualGrades?: Partial<Record<AnswerForm, boolean>>;
+  reviewBefore?: WordProgress;
+  reviewedAt?: number;
 }
 export interface PracticeMistakes {
   id: string;
@@ -29,11 +34,61 @@ export function exerciseKey(session: LearningSession): string {
 export function writingIsAccepted(mistakes: number[]): boolean {
   return mistakes.length > 0 && mistakes.every(count => Number.isInteger(count) && count >= 0 && count <= 1);
 }
-export function recordPracticeResult(session: LearningSession, correct: boolean, reason: ResultReason, details: Partial<Pick<PracticeResult, "input" | "meaning" | "meaningCorrect" | "writingMistakes" | "pinyinCorrect" | "tones" | "toneCorrect" | "answerWordId">> = {}): LearningSession {
+export function recordPracticeResult(session: LearningSession, correct: boolean, reason: ResultReason, details: Partial<Pick<PracticeResult, "input" | "meaning" | "meaningCorrect" | "writingMistakes" | "pinyinCorrect" | "tones" | "toneCorrect" | "answerWordId" | "reviewBefore" | "reviewedAt">> = {}): LearningSession {
   const exercise = session.queue[session.index];
   if (!exercise || session.results?.[session.index]) return session;
   return { ...session, results: { ...session.results, [session.index]: { wordId: exercise.wordId, direction: exercise.direction, correct, reason, ...details } } };
 }
+/** Legacy pinyin includes the tones; newer mixed directions grade them separately. */
+export function resultForms(direction: Direction): AnswerForm[] {
+  const { answers } = directionParts(direction);
+  return answers.filter(form => form !== "tone" || direction === "zh-tone" || isFlexible(direction));
+}
+
+export function automaticGrade(result: PracticeResult, form: AnswerForm): boolean | null {
+  switch (form) {
+    case "zh":
+      if (result.reason === "writing") return result.automaticCorrect ?? result.correct;
+      return result.writingMistakes?.length ? writingIsAccepted(result.writingMistakes) : null;
+    case "nl":
+      return result.meaningCorrect ?? (result.reason === "meaning" ? (result.automaticCorrect ?? result.correct) : null);
+    case "pinyin":
+      return result.pinyinCorrect ?? (result.reason === "pinyin" ? (result.automaticCorrect ?? result.correct) : null);
+    case "tone":
+      return result.toneCorrect ?? (result.reason === "tone" ? (result.automaticCorrect ?? result.correct) : null);
+  }
+}
+
+export function resultGrade(result: PracticeResult, form: AnswerForm): boolean | null {
+  return result.manualGrades?.[form] ?? automaticGrade(result, form);
+}
+
+export function resultSkillGrades(result: PracticeResult): Partial<Record<Skill, boolean>> {
+  const forms = resultForms(result.direction);
+  const passed = (form: AnswerForm) => resultGrade(result, form) === true;
+  return {
+    ...(forms.includes("nl") ? { meaning: passed("nl") } : {}),
+    ...(forms.includes("pinyin") || forms.includes("tone") ? {
+      pronunciation: (!forms.includes("pinyin") || passed("pinyin")) && (!forms.includes("tone") || passed("tone")),
+    } : {}),
+    ...(forms.includes("zh") ? { writing: passed("zh") } : {}),
+  };
+}
+
+/** Keep the submitted answers and automatic grades intact; replace only this card's effective grade. */
+export function toggleResultGrade(session: LearningSession, form: AnswerForm): LearningSession {
+  const current = session.results?.[session.index];
+  if (!current || current.reason === "revealed" || current.reason === "skipped" || !resultForms(current.direction).includes(form)) return session;
+  const manualGrades = { ...current.manualGrades };
+  const next = resultGrade(current, form) !== true;
+  const automatic = automaticGrade(current, form);
+  if (next === automatic) delete manualGrades[form];
+  else manualGrades[form] = next;
+  const result = { ...current, automaticCorrect: current.automaticCorrect ?? current.correct, manualGrades };
+  result.correct = resultForms(result.direction).every(key => resultGrade(result, key) === true);
+  return { ...session, results: { ...session.results, [session.index]: result } };
+}
+
 export function sessionMistakes(session: LearningSession): PracticeMistakes {
   const results = Object.values(session.results || {}).filter(result => !result.correct);
   return { id: session.id || session.date, direction: session.direction, wordIds: [...new Set(results.map(result => result.wordId))], results };
