@@ -93,7 +93,7 @@ const defaultSettings: Settings = {
   drawingPrecision: "normal",
 };
 
-type IconName = "learn" | "theory" | "words" | "lists" | "write" | "settings" | "plus" | "speaker" | "info" | "search" | "pencil" | "bookmark" | "bookmark-filled" | "save" | "share" | "copy" | "external";
+type IconName = "learn" | "theory" | "words" | "lists" | "write" | "settings" | "plus" | "speaker" | "info" | "search" | "pencil" | "bookmark" | "bookmark-filled" | "save" | "share" | "copy" | "external" | "back";
 function MonoIcon({ name, size = 22 }: { name: IconName; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
   return <svg {...common}>
@@ -104,6 +104,7 @@ function MonoIcon({ name, size = 22 }: { name: IconName; size?: number }) {
     {name === "write" && <><path d="M4 20h16M5 16l-.5 3.5L8 19l11-11-3-3z"/><path d="m14 7 3 3"/></>}
     {name === "settings" && <><circle cx="12" cy="12" r="3"/><path d="m19 13 2 1-1.5 3-2.1-.5c-.5.5-1 .8-1.6 1L15 20h-3l-.6-2.5c-.6-.2-1.2-.5-1.7-1l-2.1.5L6 14l2-1a7 7 0 0 1 0-2l-2-1 1.6-3 2.1.5c.5-.5 1.1-.8 1.7-1L12 4h3l.8 2.5c.6.2 1.1.5 1.6 1l2.1-.5L21 10l-2 1a8 8 0 0 1 0 2Z" transform="translate(-1.5)"/></>}
     {name === "plus" && <path d="M12 5v14M5 12h14"/>}
+    {name === "back" && <path d="m15 5-7 7 7 7"/>}
     {name === "copy" && <><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></>}
     {name === "external" && <><path d="M13 4h7v7M20 4l-9 9"/><path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"/></>}
     {name === "share" && <><path d="M12 15V3m-4 4 4-4 4 4"/><path d="M8 10H5v11h14V10h-3"/></>}
@@ -1853,6 +1854,7 @@ function WordExampleCard({ word, speechRate }: { word: Word; speechRate: number 
   const [writingCharacter, setWritingCharacter] = useState<string | null>(null);
   const examples = examplesForWord(word);
   const [extraOpen, setExtraOpen] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   const [extraState, setExtraState] = useState<"loading" | "ready" | "error">("loading");
   const [extraExamples, setExtraExamples] = useState<TatoebaExample[]>([]);
   const [retry, setRetry] = useState(0);
@@ -1864,6 +1866,7 @@ function WordExampleCard({ word, speechRate }: { word: Word; speechRate: number 
 
   function closeExamples() {
     setWritingCharacter(null);
+    setSourcesOpen(false);
     setExtraOpen(false);
     setOpen(false);
   }
@@ -1888,13 +1891,14 @@ function WordExampleCard({ word, speechRate }: { word: Word; speechRate: number 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         if (writingCharacter) setWritingCharacter(null);
+        else if (sourcesOpen) setSourcesOpen(false);
         else if (extraOpen) setExtraOpen(false);
         else setOpen(false);
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, writingCharacter, extraOpen]);
+  }, [open, writingCharacter, extraOpen, sourcesOpen]);
 
   return (
     <>
@@ -1905,24 +1909,37 @@ function WordExampleCard({ word, speechRate }: { word: Word; speechRate: number 
       {open && createPortal(
         <div className="examples-modal-backdrop" onClick={closeExamples}>
           <section className="examples-modal" role="dialog" aria-modal="true"
-            aria-label={`${extraOpen ? "Extra voorbeelden" : "Voorbeelden"} voor ${displayWordHanzi(word)}`} onClick={(event) => event.stopPropagation()}>
+            aria-label={`${sourcesOpen ? "Bronnen" : extraOpen ? "Extra voorbeelden" : "Voorbeelden"} voor ${displayWordHanzi(word)}`} onClick={(event) => event.stopPropagation()}>
             <header className="examples-modal-header">
-              <div><h2>{extraOpen ? "Extra" : "Voorbeelden"} · {displayWordHanzi(word)}</h2><span><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/> · {word.meaningNl}</span></div>
+              <div><h2>{sourcesOpen ? "Bronnen" : extraOpen ? "Extra" : "Voorbeelden"} · {displayWordHanzi(word)}</h2><span><TonePinyin hanzi={word.hanzi} pinyin={word.pinyin}/> · {word.meaningNl}</span></div>
               <div className="examples-header-actions">
-                {extraOpen ? <button type="button" className="examples-extra-label" onClick={() => { setWritingCharacter(null); setExtraOpen(false); }} aria-label="Terug naar voorbeelden">‹ Zinnen</button>
-                  : !word.custom && <button type="button" className="examples-extra-label" onClick={() => { setExtraState("loading"); setExtraOpen(true); }} aria-label="Extra voorbeeldzinnen openen">Extra</button>}
+                {sourcesOpen ? <button type="button" className="examples-icon-button" onClick={() => setSourcesOpen(false)} aria-label="Terug naar extra voorbeelden" title="Terug"><MonoIcon name="back"/></button>
+                  : extraOpen ? <>
+                    <button type="button" className="examples-icon-button" onClick={() => { setWritingCharacter(null); setExtraOpen(false); }} aria-label="Terug naar voorbeelden" title="Terug"><MonoIcon name="back"/></button>
+                    {extraState === "ready" && shownExamples.length > 0 && <button type="button" className="examples-icon-button" onClick={() => setSourcesOpen(true)} aria-label="Bronnen en licentie" title="Bronnen en licentie"><MonoIcon name="info"/></button>}
+                  </> : !word.custom && <button type="button" className="examples-icon-button" onClick={() => { setExtraState("loading"); setExtraOpen(true); }} aria-label="Extra voorbeeldzinnen openen" title="Extra voorbeeldzinnen"><MonoIcon name="plus"/></button>}
                 <button type="button" onClick={closeExamples} aria-label="Sluiten">×</button>
               </div>
             </header>
             <div className="examples-modal-body">
-              {extraOpen && <div className="examples-extra-info">
-                <strong>HSK {word.level} · Tatoeba</strong>
-                <span>Geselecteerd op woordenschatniveau. Nederlands waar beschikbaar, anders Engels.</span>
+              {!sourcesOpen && extraOpen && (extraState !== "ready" || shownExamples.length === 0) && <div className="examples-extra-info">
                 {extraState === "loading" && <p role="status">Extra zinnen laden…</p>}
                 {extraState === "error" && <p role="alert">Extra zinnen konden niet worden geladen. <button type="button" className="examples-extra-label" onClick={() => setRetry(value => value + 1)}>Opnieuw</button></p>}
                 {extraState === "ready" && shownExamples.length === 0 && <p>Geen extra zinnen gevonden binnen dit HSK-niveau.</p>}
               </div>}
-              {(!extraOpen || extraState === "ready") && shownExamples.map((example, index) => (
+              {sourcesOpen && <div className="examples-attribution">
+                <p>Bron: <a href="https://tatoeba.org" target="_blank" rel="noopener noreferrer">Tatoeba</a> · <a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noopener noreferrer">CC BY 2.0 FR</a>. Chinees in vereenvoudigd schrift; pinyin met toonmarkeringen. Niveau en lezingen zijn automatisch geselecteerd.</p>
+                {shownExamples.flatMap(example => example.tatoeba ? [<section className="examples-attribution-item" key={example.tatoeba.id}>
+                  <strong lang={scriptLang()}>{displayHanzi(example.chinese)}</strong>
+                  <div className="examples-extra-source">
+                    <a href={tatoebaSentenceUrl(example.tatoeba.id)} target="_blank" rel="noopener noreferrer">Tatoeba: {example.tatoeba.author || "bijdragers"}</a>
+                    {" · "}<a href={tatoebaSentenceUrl(example.tatoeba.translationId)} target="_blank" rel="noopener noreferrer">Vertaling: {example.tatoeba.translationAuthor || "bijdragers"}</a>
+                    {example.tatoeba.pinyinAuthor && ` · Pinyin: ${example.tatoeba.pinyinAuthor}`}
+                    {example.tatoeba.simplifiedAuthor && ` · Vereenvoudigd: ${example.tatoeba.simplifiedAuthor}`}
+                  </div>
+                </section>] : [])}
+              </div>}
+              {!sourcesOpen && (!extraOpen || extraState === "ready") && shownExamples.map((example, index) => (
                 <section className="examples-modal-item" key={`${example.chinese}-${index}`}>
                   {!extraOpen && (example.meaning || examples.length > 1) && <div className="examples-modal-number">{example.meaning ?? `Betekenis of gebruik ${index + 1}`}{example.reading ? ` · ${example.reading}` : ""}</div>}
                   <div className="examples-modal-sentence">
@@ -1938,17 +1955,10 @@ function WordExampleCard({ word, speechRate }: { word: Word; speechRate: number 
                   </div>
                   <p className="examples-modal-pinyin"><TonePinyin hanzi={example.chinese} pinyin={example.pinyin}/></p>
                   <p className="examples-modal-translation" lang={example.tatoeba?.language ?? "nl"}>{example.tatoeba?.language === "en" && <span className="examples-language-tag">EN </span>}{example.dutch}</p>
-                  {example.tatoeba && <div className="examples-extra-source">
-                    <a href={tatoebaSentenceUrl(example.tatoeba.id)} target="_blank" rel="noopener noreferrer">Tatoeba: {example.tatoeba.author || "bijdragers"}</a>
-                    {" · "}<a href={tatoebaSentenceUrl(example.tatoeba.translationId)} target="_blank" rel="noopener noreferrer">Vertaling: {example.tatoeba.translationAuthor || "bijdragers"}</a>
-                    {example.tatoeba.pinyinAuthor && ` · Pinyin: ${example.tatoeba.pinyinAuthor}`}
-                    {example.tatoeba.simplifiedAuthor && ` · Vereenvoudigd: ${example.tatoeba.simplifiedAuthor}`}
-                  </div>}
                   {example.gloss && <p className="examples-modal-gloss">{displayHanzi(example.gloss)}</p>}
                   {example.grammar && <div className="examples-modal-grammar"><strong>Grammatica en gebruik</strong><p>{displayHanzi(example.grammar)}</p></div>}
                 </section>
               ))}
-              {extraOpen && extraState === "ready" && shownExamples.length > 0 && <p className="examples-extra-source">Bron: <a href="https://tatoeba.org" target="_blank" rel="noopener noreferrer">Tatoeba</a> · <a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noopener noreferrer">CC BY 2.0 FR</a>. Chinees in vereenvoudigd schrift; pinyin met toonmarkeringen. Niveau en lezingen zijn automatisch geselecteerd.</p>}
             </div>
             {writingCharacter && <div className="examples-writing-overlay" onClick={() => setWritingCharacter(null)}>
               <div className="examples-writing-panel" onClick={(event) => event.stopPropagation()}>
