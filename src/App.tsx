@@ -22,7 +22,7 @@ import { loadArticleProgress, recordArticleQuiz, saveArticleProgress, updateArti
 import { createCustomList, saveMistakesAsList, loadCustomLists, saveCustomLists, toggleWordInList, type CustomWordList } from "./lib/customLists";
 import { exercisesForArticle, relatedWordsForArticle } from "./lib/course";
 import { clearDailySets, createDailySet, loadDailySets, localDateKey, saveDailySets, type DailySet, type DailySetMap } from "./lib/dailySets";
-import { dailySetKey, dailyWordLevels, dailyHistoryEntries, dailyLevelSelection } from "./lib/dailyHistory";
+import { dailySetKey, dailyWordLevels, dailyHistoryEntries, emptyDailySelection, selectedDailyKeys, selectAllDaily, toggleDailyLevel, toggleDailyList, type DailySelection } from "./lib/dailyHistory";
 import { changeLearningDirection, createLearningSession, advanceLearningSession, loadLearningSession, saveLearningSession, sessionMatches, type LearningSession } from "./lib/learningSession";
 import { emptyWordProgress, loadProgress, loadSettings, saveProgress, saveSettings, updateSkill, correctPracticeProgress } from "./lib/progress";
 import { searchWords } from "./lib/search";
@@ -583,7 +583,7 @@ function Home({
   onToggleLevel: (level: HskLevel) => void;
   onOpenDay: (set: DailySet) => void;
 }) {
-  const [selectedSetKeys, setSelectedSetKeys] = useState<string[]>([]);
+  const [dailySelection, setDailySelection] = useState<DailySelection>(emptyDailySelection);
   const [hiddenResume, setHiddenResume] = useState(() => localStorage.getItem("chinees.hidden-resume"));
   const [hiddenRetry, setHiddenRetry] = useState(() => localStorage.getItem("chinees.hidden-retry"));
   const active = session && session.index < session.queue.length ? session : null;
@@ -607,29 +607,22 @@ function Home({
 
   const percentage = todayWords.length ? Math.round((todayCompleted / todayWords.length) * 100) : 0;
   const historyEntries = useMemo(() => dailyHistoryEntries(history, words), [history]);
-  const selectedSets = history.filter((set) => selectedSetKeys.includes(dailySetKey(set)));
+  const selectedSetKeys = selectedDailyKeys(historyEntries, dailySelection);
+  const selectedSets = history.filter((set) => selectedSetKeys.has(dailySetKey(set)));
   const selectedWordCount = new Set(selectedSets.flatMap((set) => set.wordIds)).size;
   const allSelected = history.length > 0 && selectedSets.length === history.length;
-  const levelSelections = hskLevels.map(level => ({
-    level,
-    ...dailyLevelSelection(historyEntries, level, selectedSetKeys),
-  })).filter(group => group.keys.length > 0);
+  const levelSelections = hskLevels.filter(level => historyEntries.some(entry => entry.levels.includes(level)));
 
   function deleteSelectedSets() {
     const count = selectedSets.length;
     if (!count) return;
     if (!window.confirm(`${count === 1 ? "De geselecteerde daglijst" : `${count} geselecteerde daglijsten`} verwijderen?\nJe leervoortgang blijft behouden.`)) return;
     onDeleteDays(selectedSets);
-    setSelectedSetKeys([]);
+    setDailySelection(emptyDailySelection());
   }
 
   function toggleSet(set: DailySet) {
-    const key = dailySetKey(set);
-    setSelectedSetKeys((current) => (
-      current.includes(key)
-        ? current.filter((item) => item !== key)
-        : [...current, key]
-    ));
+    setDailySelection(current => toggleDailyList(historyEntries, current, dailySetKey(set)));
   }
 
   return (
@@ -710,7 +703,7 @@ function Home({
               <button
                 type="button"
                 className="daily-select-all"
-                onClick={() => setSelectedSetKeys(allSelected ? [] : history.map(dailySetKey))}
+                onClick={() => setDailySelection(allSelected ? emptyDailySelection() : selectAllDaily(historyEntries))}
               >
                 {allSelected ? "Wis selectie" : "Selecteer alles"}
               </button>
@@ -723,14 +716,14 @@ function Home({
         </div>
         {levelSelections.length > 0 && (
           <div className="filter-chips daily-history-levels" role="group" aria-label="Selecteer daglijsten per HSK-niveau">
-            {levelSelections.map(({ level, keys, active }) => (
+            {levelSelections.map(level => (
               <button
                 key={level}
                 type="button"
-                className={active ? "active" : ""}
-                aria-pressed={active}
+                className={dailySelection.levels.includes(level) ? "active" : ""}
+                aria-pressed={dailySelection.levels.includes(level)}
                 aria-label={`Alle daglijsten met HSK ${level}`}
-                onClick={() => setSelectedSetKeys(active ? [] : keys)}
+                onClick={() => setDailySelection(current => toggleDailyLevel(historyEntries, current, level))}
               >
                 HSK {level}
               </button>
@@ -739,7 +732,7 @@ function Home({
         )}
         <div className="daily-history-list">
           {historyEntries.map(({ set, key, dayWords, levels }) => {
-            const selected = selectedSetKeys.includes(key);
+            const selected = selectedSetKeys.has(key);
             return (
               <div className={`daily-history-row ${selected ? "selected" : ""}`} key={key}>
                 <button
