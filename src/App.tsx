@@ -22,6 +22,7 @@ import { loadArticleProgress, recordArticleQuiz, saveArticleProgress, updateArti
 import { createCustomList, saveMistakesAsList, loadCustomLists, saveCustomLists, toggleWordInList, type CustomWordList } from "./lib/customLists";
 import { exercisesForArticle, relatedWordsForArticle } from "./lib/course";
 import { clearDailySets, createDailySet, loadDailySets, localDateKey, saveDailySets, type DailySet, type DailySetMap } from "./lib/dailySets";
+import { dailySetKey, dailyWordLevels, dailyHistoryEntries, dailyLevelSelection } from "./lib/dailyHistory";
 import { changeLearningDirection, createLearningSession, advanceLearningSession, loadLearningSession, saveLearningSession, sessionMatches, type LearningSession } from "./lib/learningSession";
 import { emptyWordProgress, loadProgress, loadSettings, saveProgress, saveSettings, updateSkill, correctPracticeProgress } from "./lib/progress";
 import { searchWords } from "./lib/search";
@@ -605,10 +606,14 @@ function Home({
   }
 
   const percentage = todayWords.length ? Math.round((todayCompleted / todayWords.length) * 100) : 0;
-  const setKey = (set: DailySet) => `${set.date}:${set.createdAt}`;
-  const selectedSets = history.filter((set) => selectedSetKeys.includes(setKey(set)));
+  const historyEntries = useMemo(() => dailyHistoryEntries(history, words), [history]);
+  const selectedSets = history.filter((set) => selectedSetKeys.includes(dailySetKey(set)));
   const selectedWordCount = new Set(selectedSets.flatMap((set) => set.wordIds)).size;
   const allSelected = history.length > 0 && selectedSets.length === history.length;
+  const levelSelections = hskLevels.map(level => ({
+    level,
+    ...dailyLevelSelection(historyEntries, level, selectedSetKeys),
+  })).filter(group => group.keys.length > 0);
 
   function deleteSelectedSets() {
     const count = selectedSets.length;
@@ -619,7 +624,7 @@ function Home({
   }
 
   function toggleSet(set: DailySet) {
-    const key = setKey(set);
+    const key = dailySetKey(set);
     setSelectedSetKeys((current) => (
       current.includes(key)
         ? current.filter((item) => item !== key)
@@ -699,13 +704,13 @@ function Home({
 
       <section className="daily-history">
         <div className="section-heading">
-          <div><p className="eyebrow">Daglijsten</p><h2>Terugkijken</h2></div>
+          <h2>Daglijsten</h2>
           {history.length > 0 && (
             <div className="daily-history-actions">
               <button
                 type="button"
                 className="daily-select-all"
-                onClick={() => setSelectedSetKeys(allSelected ? [] : history.map(setKey))}
+                onClick={() => setSelectedSetKeys(allSelected ? [] : history.map(dailySetKey))}
               >
                 {allSelected ? "Wis selectie" : "Selecteer alles"}
               </button>
@@ -716,12 +721,27 @@ function Home({
             </div>
           )}
         </div>
+        {levelSelections.length > 0 && (
+          <div className="filter-chips daily-history-levels" role="group" aria-label="Selecteer daglijsten per HSK-niveau">
+            {levelSelections.map(({ level, keys, active }) => (
+              <button
+                key={level}
+                type="button"
+                className={active ? "active" : ""}
+                aria-pressed={active}
+                aria-label={`Alle daglijsten met HSK ${level}`}
+                onClick={() => setSelectedSetKeys(active ? [] : keys)}
+              >
+                HSK {level}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="daily-history-list">
-          {history.map((set) => {
-            const dayWords = set.wordIds.map((id) => words.find((word) => word.id === id)).filter((word): word is Word => Boolean(word));
-            const selected = selectedSetKeys.includes(setKey(set));
+          {historyEntries.map(({ set, key, dayWords, levels }) => {
+            const selected = selectedSetKeys.includes(key);
             return (
-              <div className={`daily-history-row ${selected ? "selected" : ""}`} key={setKey(set)}>
+              <div className={`daily-history-row ${selected ? "selected" : ""}`} key={key}>
                 <button
                   className="daily-day-select"
                   onClick={() => toggleSet(set)}
@@ -731,7 +751,7 @@ function Home({
                   <span className="daily-check" aria-hidden="true">{selected ? "✓" : ""}</span>
                   <span>
                     <strong>{formatDailyDate(set.date)} · {new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit" }).format(new Date(set.createdAt))}</strong>
-                    <small>{dayWords.length} woorden · HSK {set.levels.join(", ")}</small>
+                    <small>{dayWords.length} woorden{levels.length > 0 && ` · HSK ${levels.join(", ")}`}</small>
                   </span>
                   <span className="daily-word-preview">{dayWords.slice(0, 5).map(displayWordHanzi).join(" · ")}</span>
                 </button>
@@ -2859,13 +2879,14 @@ function DailySetSheet({
   onSelect: (word: Word) => void;
 }) {
   const dayWords = set.wordIds.map((id) => words.find((word) => word.id === id)).filter((word): word is Word => Boolean(word));
+  const levels = dailyWordLevels(dayWords);
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <article className="word-sheet daily-set-sheet" onClick={(event) => event.stopPropagation()}>
         <button className="sheet-close" onClick={onClose} aria-label="Sluiten">×</button>
         <p className="eyebrow">Daglijst</p>
         <h2>{formatDailyDate(set.date)}</h2>
-        <p className="daily-set-meta">{dayWords.length} woorden · HSK {set.levels.join(", ")}</p>
+        <p className="daily-set-meta">{dayWords.length} woorden{levels.length > 0 && ` · HSK ${levels.join(", ")}`}</p>
         <div className="daily-set-practice">
           <button className="button primary-button full-button" onClick={() => onPractice(settings.direction)}>
             Oefenen <span aria-hidden="true">▶</span>
