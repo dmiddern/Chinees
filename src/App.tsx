@@ -1498,7 +1498,7 @@ function Learn({
               </div>
               <div className="answer-meaning" lang="nl">{word.meaningNl}</div>
               {showLiteral && <p className="answer-literal">Letterlijk: {displayHanzi(literal)}</p>}
-              <WordActions word={word} speechRate={settings.speechRate} onWrite={() => setAnswerWritingOpen(true)} onExplore={() => onExplore(word)} onSoundExplore={()=>onSoundExplore(word)} />
+              <WordActions key={word.id} word={word} speechRate={settings.speechRate} onWrite={() => setAnswerWritingOpen(true)} onExplore={() => onExplore(word)} onSoundExplore={()=>onSoundExplore(word)} />
             </div>
           )}
         </div>
@@ -2783,7 +2783,7 @@ function WordSheet({
         <div className="sheet-meaning" lang="nl">{word.meaningNl}</div>
         <div className="literal-meaning sheet-literal"><span>Letterlijk</span>{displayHanzi(literalMeaning(word))}</div>
         <p className="word-type">{word.wordType}</p>
-        <WordActions word={word} speechRate={speechRate} onWrite={onWrite} onExplore={onExplore} onSoundExplore={onSoundExplore} />
+        <WordActions key={word.id} word={word} speechRate={speechRate} onWrite={onWrite} onExplore={onExplore} onSoundExplore={onSoundExplore} />
         {lists.length > 0 && (
           <details className="word-sheet-lists">
             <summary>Toevoegen aan mijn lijsten</summary>
@@ -2826,12 +2826,12 @@ function WordActions({ word, speechRate, onWrite, onExplore, onSoundExplore }: {
     <button type="button" onClick={onWrite} aria-label="Oefen de schrijfwijze">
       <MonoIcon name="pencil" size={22} /><span>Schrijf</span>
     </button>
-    <WordExampleCard key={word.id} word={word} speechRate={speechRate} />
+    <WordExampleCard word={word} speechRate={speechRate} />
     <a className="sheet-wiktionary" href={`https://en.wiktionary.org/wiki/Special:Search?search=${encodeURIComponent(displayWordHanzi(word))}`} target="_blank" rel="noopener noreferrer" aria-label="Open Wiktionary">
       <MonoIcon name="external" size={22} /><span>Wiki</span>
     </a>
     <ChatGPTWordLink word={word} labelled />
-    <CopyWord key={word.id} word={word} />
+    <CopyWord word={word} />
     <button type="button" onClick={onExplore} aria-label="Ontdek karakterverbanden" title="Karakterverbanden"><ExplorerIcon /><span>Verband</span></button>
     <button type="button" onClick={onSoundExplore} aria-label="Ontdek klankverbanden" title="Klankverkenner"><SoundIcon /><span>Klank</span></button>
   </div>
