@@ -1,6 +1,6 @@
 import type { Direction, Skill, WordProgress } from "../types";
-import { directionParts, isFlexible, type AnswerForm } from "./practiceDirections";
-import type { LearningSession } from "./learningSession";
+import { directionParts, directionSkill, isFlexible, makeDirection, type AnswerForm } from "./practiceDirections";
+import type { LearningExercise, LearningSession } from "./learningSession";
 
 export type ResultReason = "meaning" | "pinyin" | "tone" | "combined" | "writing" | "revealed" | "skipped";
 export interface PracticeResult {
@@ -125,4 +125,53 @@ export function sessionScore(session: LearningSession): PracticeScore {
   });
   const total = session.queue.length;
   return { total, correct, incorrect, revealed, unanswered, percent: total ? Math.round(correct / total * 100) : 0 };
+}
+
+export type PracticePart = AnswerForm | "pinyin-tone";
+export const practicePartLabels: Record<PracticePart, string> = {
+  nl: "Betekenis",
+  pinyin: "Pinyin (spelling)",
+  tone: "Tonen",
+  zh: "Schrijfwijze",
+  "pinyin-tone": "Pinyin + tonen",
+};
+export interface PracticePartScore {
+  part: PracticePart;
+  correct: number;
+  incorrect: number;
+  retryExercises: LearningExercise[];
+}
+
+/** Aggregate only actually graded answers. Old pinyin results combined spelling and tones. */
+export function sessionPartScores(session: LearningSession): PracticePartScore[] {
+  const groups = new Map<PracticePart, PracticePartScore>();
+  session.queue.forEach((exercise, index) => {
+    const result = session.results?.[index];
+    if (!result || result.wordId !== exercise.wordId || result.reason === "skipped" || result.reason === "revealed") return;
+    for (const form of resultForms(result.direction)) {
+      const legacyPinyin = form === "pinyin" && !isFlexible(result.direction);
+      const part: PracticePart = legacyPinyin ? "pinyin-tone" : form;
+      let grade = resultGrade(result, form);
+      if (grade === null && result.correct) grade = true;
+      // A partially submitted combined card can record false for an empty answer.
+      // Keep that distinct from an actual mistake unless manually graded.
+      const entered = form === "nl" ? result.meaning : form === "tone" ? result.tones : form === "pinyin" ? result.input : undefined;
+      if (grade === false && result.reason === "combined" && result.manualGrades?.[form] === undefined &&
+          (entered?.trim() === "" || (form === "zh" && !result.writingMistakes?.length))) continue;
+      if (grade === null) continue;
+      const group: PracticePartScore = groups.get(part) ?? { part, correct: 0, incorrect: 0, retryExercises: [] };
+      groups.set(part, group);
+      if (grade) { group.correct++; continue; }
+      group.incorrect++;
+      const { sources } = directionParts(result.direction);
+      // Keep the original question cues, but request only the failed component.
+      // With pinyin as a prompt, the tone-only exercise hides its tone marks.
+      const direction = makeDirection(sources, legacyPinyin ? ["pinyin", "tone"] : [form]);
+      if (direction && !group.retryExercises.some(item => item.wordId === exercise.wordId)) {
+        group.retryExercises.push({ wordId: exercise.wordId, direction, skill: directionSkill(direction) });
+      }
+    }
+  });
+  const order: PracticePart[] = ["nl", "pinyin", "tone", "zh", "pinyin-tone"];
+  return order.flatMap(part => groups.has(part) ? [groups.get(part)!] : []);
 }

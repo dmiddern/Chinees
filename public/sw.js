@@ -1,4 +1,4 @@
-const CACHE = "chinees-v39";
+const CACHE = "chinees-v40";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/icon.svg"];
 
 self.addEventListener("install", (event) => {

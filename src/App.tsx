@@ -1,4 +1,4 @@
-import { exerciseKey, writingIsAccepted, recordPracticeResult, resultForms, resultGrade, toggleResultGrade, sessionScore, sessionMistakes, saveLastMistakes, loadLastMistakes, type PracticeScore, type ResultReason, type PracticeResult } from "./lib/practiceResults";
+import { exerciseKey, writingIsAccepted, recordPracticeResult, resultForms, resultGrade, toggleResultGrade, sessionScore, sessionMistakes, sessionPartScores, practicePartLabels, saveLastMistakes, loadLastMistakes, type PracticeScore, type PracticePartScore, type ResultReason, type PracticeResult } from "./lib/practiceResults";
 import { applyPinyinTone, applyPinyinUmlaut } from "./lib/pinyinInput";
 import TonePinyin from "./components/TonePinyin";
 import CharacterExplorer, { ExplorerIcon } from "./components/CharacterExplorer";
@@ -23,7 +23,7 @@ import { createCustomList, saveMistakesAsList, loadCustomLists, saveCustomLists,
 import { exercisesForArticle, relatedWordsForArticle } from "./lib/course";
 import { clearDailySets, createDailySet, loadDailySets, localDateKey, saveDailySets, type DailySet, type DailySetMap } from "./lib/dailySets";
 import { dailySetKey, dailyWordLevels, dailyHistoryEntries, emptyDailySelection, selectedDailyKeys, selectAllDaily, toggleDailyLevel, toggleDailyList, mergeDailySets, type DailySelection } from "./lib/dailyHistory";
-import { changeLearningDirection, createLearningSession, advanceLearningSession, loadLearningSession, saveLearningSession, sessionMatches, type LearningSession } from "./lib/learningSession";
+import { changeLearningDirection, createLearningSession, createFocusedLearningSession, advanceLearningSession, loadLearningSession, saveLearningSession, sessionMatches, type LearningSession } from "./lib/learningSession";
 import { emptyWordProgress, loadProgress, loadSettings, saveProgress, saveSettings, updateSkill, correctPracticeProgress } from "./lib/progress";
 import { searchWords } from "./lib/search";
 import { addCustomWord, loadCustomWords, type NewCustomWord } from "./lib/customWords";
@@ -180,7 +180,7 @@ function App() {
   const [lastMistakes, setLastMistakes] = useState(loadLastMistakes);
   useEffect(() => {
     saveLearningSession(learningSession);
-    if (learningSession && learningSession.index >= learningSession.queue.length) {
+    if (learningSession && !learningSession.reviewOrigin && learningSession.index >= learningSession.queue.length) {
       saveLastMistakes(learningSession);
       setLastMistakes(sessionMistakes(learningSession));
     }
@@ -938,6 +938,29 @@ function PracticeScoreCard({ score, unit = "woorden" }: { score: PracticeScore; 
   </section>;
 }
 
+function PracticePartBreakdown({ scores, onRetry }: { scores: PracticePartScore[]; onRetry: (score: PracticePartScore) => void }) {
+  if (!scores.length) return null;
+  return <section className="practice-part-breakdown" aria-label="Resultaat per onderdeel">
+    <h2>Per onderdeel</h2>
+    {scores.map(score => {
+      const label = practicePartLabels[score.part];
+      const total = score.correct + score.incorrect;
+      const retryCount = score.retryExercises.length;
+      return <div key={score.part} className="practice-part-row">
+        <div className="practice-part-label">
+          <span>{label}</span>
+          <div className="practice-part-track" aria-hidden="true"><div style={{ width: `${score.correct / total * 100}%` }}/></div>
+        </div>
+        <strong className={score.incorrect ? "" : "practice-part-perfect"} aria-label={`${score.correct} van ${total} goed`}>{score.correct}/{total}</strong>
+        {retryCount > 0 ? <button type="button" className="practice-part-retry" onClick={() => onRetry(score)} aria-label={`Oefen ${retryCount} woorden met fouten bij ${label}`} title={`Oefen fouten bij ${label}`}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 6.1M20 4v7h-7"/></svg>
+          <span>Oefen {retryCount}</span>
+        </button> : score.incorrect === 0 ? <span className="practice-part-check" aria-label="Geen fouten">✓</span> : <span/>}
+      </div>;
+    })}
+  </section>;
+}
+
 type AnswerStatus = "correct" | "incorrect" | "unanswered" | "revealed";
 function AnswerStatusItem({ label, status, onToggle }: {label: string; status: AnswerStatus; onToggle?: () => void}) {
   const description = {correct:"correct", incorrect:"fout", unanswered:"niet ingevuld", revealed:"antwoord getoond"}[status];
@@ -1205,7 +1228,7 @@ function Learn({
 
   function restart() {
     if (!session) return;
-    onSessionChange(createLearningSession(session.date, session.wordIds, session.title, session.direction));
+    onSessionChange(session.reviewOrigin ? createFocusedLearningSession(session.reviewOrigin, session.queue, session.title || "Gericht oefenen") : createLearningSession(session.date, session.wordIds, session.title, session.direction));
   }
 
   if (!session?.queue.length) return <EmptyState title="Je daglijst wordt klaargezet" text="Ga even terug naar Vandaag en open de leersessie opnieuw." />;
@@ -1213,6 +1236,7 @@ function Learn({
   if (!exercise) {
     const score = sessionScore(session);
     const mistakes = sessionMistakes(session);
+    const partScores = sessionPartScores(session);
     const saved = mistakesSaved || lists.some(list => list.mistakeSessionId === mistakes.id);
     return (
       <div className="page daily-complete">
@@ -1220,9 +1244,10 @@ function Learn({
         <h1>{session.title || "Resultaat"}</h1>
         <p className="practice-score-directions">{[...new Set(session.queue.map(exercise => directionLabels[exercise.direction]))].join(" · ")}</p>
         <PracticeScoreCard score={score}/>
+        <PracticePartBreakdown scores={partScores} onRetry={part => onSessionChange(createFocusedLearningSession(session, part.retryExercises, practicePartLabels[part.part]))}/>
         <div className="completion-actions" role="group" aria-label="Volgende actie">
           {mistakes.wordIds.length > 0 ? <>
-            <button type="button" className="button primary-button completion-primary" onClick={() => onSessionChange(createLearningSession(`mistakes:${Date.now()}`, mistakes.wordIds, "Nog oefenen", session.direction))}>
+            <button type="button" className="button primary-button completion-primary" onClick={() => onSessionChange(session.reviewOrigin ? createFocusedLearningSession(session.reviewOrigin, session.queue.filter(exercise => mistakes.wordIds.includes(exercise.wordId)), session.title || "Gericht oefenen") : createLearningSession(`mistakes:${Date.now()}`, mistakes.wordIds, "Nog oefenen", session.direction))}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 6.1M20 4v7h-7"/></svg>
               <span>Oefen mijn fouten <small>{mistakes.wordIds.length} {mistakes.wordIds.length === 1 ? "woord" : "woorden"}</small></span><span className="completion-arrow" aria-hidden="true">›</span>
             </button>
@@ -1236,15 +1261,8 @@ function Learn({
             <div className="completion-secondary single-action"><button type="button" onClick={restart}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 6.1M20 4v7h-7"/></svg><span>Hele lijst opnieuw</span></button></div>
           </>}
         </div>
-        {mistakes.wordIds.length > 0 ? <details className="completion-mistakes">
-          <summary><span>Nog oefenen</span><small>{mistakes.wordIds.length} {mistakes.wordIds.length === 1 ? "woord" : "woorden"}</small><svg className="completion-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></summary>
-          <ul className="session-mistake-words">{mistakes.wordIds.map(id => {
-            const word = words.find(word => word.id === id);
-            const labels = { meaning: "Betekenis opnieuw oefenen", combined: "Dubbel antwoord opnieuw oefenen", pinyin: "Pinyin fout", tone: "Toon fout", writing: "Tekenfouten", revealed: "Antwoord getoond", skipped: "Overgeslagen" };
-            const reasons = [...new Set(mistakes.results.filter(result => result.wordId === id).map(result => labels[result.reason]))];
-            return <li key={id}><strong>{word ? displayWordHanzi(word) : ""}</strong><span>{word?.pinyin} · {word?.meaningNl}</span><small>{reasons.join(" · ")}</small></li>;
-          })}</ul>
-        </details> : <p className="completion-note">{score.unanswered ? "Geen geregistreerde fouten. Er zijn nog onbeantwoorde woorden." : "Geen fouten om opnieuw te oefenen."}</p>}
+        {session.reviewOrigin && <button type="button" className="button secondary-button completion-return" onClick={() => onSessionChange(session.reviewOrigin!)}>Terug naar resultaat</button>}
+
       </div>
     );
   }
@@ -1258,6 +1276,7 @@ function Learn({
     onSessionChange({
       ...activeSession,
       index: activeSession.index - 1,
+      direction: activeSession.reviewOrigin ? activeSession.queue[activeSession.index - 1].direction : activeSession.direction,
       revealed: !!activeSession.results?.[activeSession.index - 1],
       promptMode: "character",
       ratings: {},

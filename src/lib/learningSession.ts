@@ -13,6 +13,7 @@ export interface LearningExercise {
 export interface LearningSession {
   id?: string;
   results?: Record<number, PracticeResult>;
+  reviewOrigin?: LearningSession;
   date: string;
   title?: string;
   direction: Direction;
@@ -55,6 +56,15 @@ export function createLearningSession(
     promptMode: "character",
     ratings: {},
   };
+}
+
+/** Start a shuffled component-only retry, retaining the completed result to return to. */
+export function createFocusedLearningSession(origin: LearningSession, exercises: LearningExercise[], title: string): LearningSession {
+  const unique = [...new Map(exercises.map(exercise => [exercise.wordId, exercise])).values()];
+  const queue = shuffle(unique);
+  const direction = queue[0]?.direction ?? origin.direction;
+  const session = createLearningSession(`mistakes:focused:${crypto.randomUUID()}`, unique.map(exercise => exercise.wordId), title, direction);
+  return { ...session, queue, reviewOrigin: origin.reviewOrigin ?? origin };
 }
 
 export function loadLearningSession(): LearningSession | null {
@@ -112,7 +122,7 @@ export function changeLearningDirection(session: LearningSession, direction: Dir
 }
 
 export function advanceLearningSession(session: LearningSession): LearningSession {
-  return { ...session, pendingPinyin: undefined, index: session.index + 1, revealed: false, promptMode: "character", ratings: {} };
+  return { ...session, pendingPinyin: undefined, index: session.index + 1, direction: session.reviewOrigin ? (session.queue[session.index + 1]?.direction ?? session.direction) : session.direction, revealed: false, promptMode: "character", ratings: {} };
 }
 
 // Older sessions may still contain automatically inserted repeats. Keep past
