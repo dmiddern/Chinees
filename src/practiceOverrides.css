@@ -59,6 +59,7 @@
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
+  box-shadow: none;
   background: #fffdfa;
   color: var(--primary);
   font: inherit;
@@ -75,13 +76,19 @@
   opacity: 1;
 }
 
-#practice-answer-form > :is(#meaning-answer, #pinyin-answer):focus {
-  border-color: var(--accent-hover);
+/* Touch keyboards must not introduce a second, differently shaped border. */
+#practice-answer-form > :is(#meaning-answer, #pinyin-answer):is(:focus, :focus-visible) {
+  border: 1px solid var(--border);
+  outline: none;
+  box-shadow: none;
 }
 
-#practice-answer-form > :is(#meaning-answer, #pinyin-answer):focus-visible {
-  outline: 2px solid var(--accent-hover);
-  outline-offset: 1px;
+/* Retain a visible keyboard focus indicator on pointer-equipped desktops. */
+@media (hover: hover) and (pointer: fine) {
+  #practice-answer-form > :is(#meaning-answer, #pinyin-answer):focus-visible {
+    outline: 2px solid var(--accent-hover);
+    outline-offset: 2px;
+  }
 }
 
 #practice-answer-form > .pinyin-tone-toolbar {
