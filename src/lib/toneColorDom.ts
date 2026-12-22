@@ -1,3 +1,4 @@
+import { activeLearningStorageKey } from "./learningSession";
 import { displayWordHanzi, toSimplified } from "./scriptMode";
 import { basePinyin } from "./practiceDirections";
 import { wordsData } from "../data/words";
@@ -86,7 +87,7 @@ function allWords(): Word[] {
 
 function currentLearningWord(words: Word[]): Word | null {
   try {
-    const session = JSON.parse(localStorage.getItem("chinees.learning-session.v1") || "null");
+    const session = JSON.parse(localStorage.getItem(activeLearningStorageKey()) || "null");
     const exercise = session?.queue?.[session.index];
     if (!exercise) return null;
     return words.find((word) => word.id === exercise.wordId) || null;

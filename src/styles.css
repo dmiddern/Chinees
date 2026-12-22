@@ -1764,3 +1764,21 @@ button.answer-status-item:active{transform:scale(.97)}
 .practice-part-retry{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:5px 6px;border:1px solid var(--accent);border-radius:10px;background:transparent;color:var(--accent-hover);font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
 .practice-part-retry:focus-visible{outline:2px solid var(--accent-hover);outline-offset:2px}
 .daily-complete>.completion-return{width:100%;max-width:440px;box-sizing:border-box;margin:4px auto}
+
+/* Toets: compact setup using the same controls and theme as the learning screens. */
+.test-page { max-width: 520px; margin: 0 auto; }
+.test-setup { display: grid; gap: 12px; }
+.test-setup h1 { font-size: 30px; margin: 0 0 6px; }
+.test-setup-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
+.test-setup-heading .text-button { margin: 0; min-height: 36px; }
+.test-setup-heading small { font-size: 12px; color: var(--secondary); font-weight: 500; }
+.test-levels, .test-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.test-levels { margin-bottom: 12px; }
+.test-levels button, .test-presets button { border: 1px solid var(--border); background: var(--surface); color: var(--primary); padding: 9px 13px; border-radius: 12px; min-height: 44px; font-weight: 700; cursor: pointer; }
+.test-levels button.active, .test-presets button[aria-pressed="true"] { background: var(--primary); color: var(--background); border-color: var(--primary); }
+.test-levels button:disabled { opacity: .35; cursor: default; }
+.test-word-count { width: 100%; min-height: 54px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--background); color: var(--primary); font-size: 22px; font-weight: 700; }
+.test-setup > .primary-button { margin-top: 6px; }
+.test-empty { color: var(--secondary); margin: 0; font-size: 14px; }
+.test-resume { margin: 0 0 14px; }
+.test-resume button:last-child { width: auto; font-size: inherit; }

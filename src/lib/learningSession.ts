@@ -1,8 +1,9 @@
 import type { PracticeResult } from "./practiceResults";
-import { directionSkill, isDirection } from "./practiceDirections";
-import type { Direction, Skill } from "../types";
+import { directionSkill, isDirection, makeDirection } from "./practiceDirections";
+import type { Direction, HskLevel, Skill, Word } from "../types";
 
 const STORAGE_KEY = "chinees.learning-session.v1";
+export const TEST_SESSION_KEY = "chinees.test-session.v1";
 
 export interface LearningExercise {
   wordId: number;
@@ -12,6 +13,7 @@ export interface LearningExercise {
 
 export interface LearningSession {
   id?: string;
+  test?: true;
   results?: Record<number, PracticeResult>;
   reviewOrigin?: LearningSession;
   date: string;
@@ -58,18 +60,64 @@ export function createLearningSession(
   };
 }
 
+/** Only use existing words from generated day lists, once per word. */
+export function testWordIds(sets: { wordIds: number[] }[], words: Word[], levels: HskLevel[]): number[] {
+  const eligible = new Set(words.filter(word => !word.custom && levels.includes(word.level)).map(word => word.id));
+  return [...new Set(sets.flatMap(set => set.wordIds))].filter(id => eligible.has(id));
+}
+
+// The nine core NL/hanzi/pinyin directions, plus a dedicated tone question.
+// Spelling and tones retain their separate grades through the flexible directions.
+export const testDirections: Direction[] = [
+  "zh-nl", "nl-zh", "pinyin-zh", "pinyin-nl", "zh-tone",
+  makeDirection(["zh"], ["pinyin", "tone"])!,
+  makeDirection(["nl"], ["pinyin", "tone"])!,
+  makeDirection(["nl"], ["pinyin", "tone", "zh"])!,
+  makeDirection(["zh"], ["nl", "pinyin", "tone"])!,
+  makeDirection(["pinyin"], ["nl", "zh"])!,
+];
+
+/** Sample without replacement; use a shuffled direction bag to avoid consecutive identical directions. */
+export function createTestSession(pool: number[], count: number): LearningSession | null {
+  if (!Number.isInteger(count) || count < 1) return null;
+  const unique = [...new Set(pool)];
+  if (count > unique.length) return null;
+  const wordIds = shuffle(unique).slice(0, count);
+  let bag: Direction[] = [];
+  let previous: Direction | undefined;
+  const queue = wordIds.map(wordId => {
+    if (!bag.length) {
+      bag = shuffle(testDirections);
+      if (bag[0] === previous) [bag[0], bag[1]] = [bag[1], bag[0]];
+    }
+    const direction = bag.shift()!;
+    previous = direction;
+    return { wordId, direction, skill: directionSkill(direction) };
+  });
+  return {
+    id: crypto.randomUUID(), date: `test:${Date.now()}`, title: "Toets", test: true,
+    direction: queue[0].direction, wordIds, queue, index: 0,
+    revealed: false, promptMode: "character", ratings: {},
+  };
+}
+
+export function activeLearningStorageKey(): string {
+  return typeof document !== "undefined" && document.querySelector('.learn-page[data-test-session="true"]')
+    ? TEST_SESSION_KEY : STORAGE_KEY;
+}
+
 /** Start a shuffled component-only retry, retaining the completed result to return to. */
 export function createFocusedLearningSession(origin: LearningSession, exercises: LearningExercise[], title: string): LearningSession {
   const unique = [...new Map(exercises.map(exercise => [exercise.wordId, exercise])).values()];
   const queue = shuffle(unique);
   const direction = queue[0]?.direction ?? origin.direction;
   const session = createLearningSession(`mistakes:focused:${crypto.randomUUID()}`, unique.map(exercise => exercise.wordId), title, direction);
-  return { ...session, queue, reviewOrigin: origin.reviewOrigin ?? origin };
+  return { ...session, queue, ...(origin.test ? { test: true as const } : {}), reviewOrigin: origin.reviewOrigin ?? origin };
 }
 
-export function loadLearningSession(): LearningSession | null {
+export function loadLearningSession(storageKey = STORAGE_KEY): LearningSession | null {
   try {
-    const session = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") as LearningSession | null;
+    const session = JSON.parse(localStorage.getItem(storageKey) || "null") as LearningSession | null;
     if (!session || !Array.isArray(session.queue) || !Array.isArray(session.wordIds)) return null;
     if (!isDirection(session.direction) || session.queue.some((exercise) => (
       !exercise.skill || !isDirection(exercise.direction)
@@ -88,12 +136,12 @@ export function loadLearningSession(): LearningSession | null {
   }
 }
 
-export function saveLearningSession(session: LearningSession | null) {
+export function saveLearningSession(session: LearningSession | null, storageKey = STORAGE_KEY) {
   if (!session) {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(storageKey);
     return;
   }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+  localStorage.setItem(storageKey, JSON.stringify(session));
 }
 
 export function sessionMatches(
@@ -109,7 +157,7 @@ export function sessionMatches(
 }
 
 export function changeLearningDirection(session: LearningSession, direction: Direction): LearningSession {
-  if (session.direction === direction) return session;
+  if (session.test || session.direction === direction) return session;
 
   let index = session.index;
   while (index < session.queue.length && session.results?.[index]) index += 1;
@@ -122,7 +170,7 @@ export function changeLearningDirection(session: LearningSession, direction: Dir
 }
 
 export function advanceLearningSession(session: LearningSession): LearningSession {
-  return { ...session, pendingPinyin: undefined, index: session.index + 1, direction: session.reviewOrigin ? (session.queue[session.index + 1]?.direction ?? session.direction) : session.direction, revealed: false, promptMode: "character", ratings: {} };
+  return { ...session, pendingPinyin: undefined, index: session.index + 1, direction: session.test || session.reviewOrigin ? (session.queue[session.index + 1]?.direction ?? session.direction) : session.direction, revealed: false, promptMode: "character", ratings: {} };
 }
 
 // Older sessions may still contain automatically inserted repeats. Keep past

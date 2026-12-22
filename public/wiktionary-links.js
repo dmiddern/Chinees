@@ -2,6 +2,7 @@ const WIKTIONARY_BASE = "https://en.wiktionary.org/wiki/Special:Search?search=";
 const CUSTOM_LISTS_KEY = "chinees.custom-lists.v1";
 const DAILY_SETS_KEY = "chinees.daily-sets.v1";
 const LEARNING_SESSION_KEY = "chinees.learning-session.v1";
+const activeSessionKey = () => document.querySelector('.learn-page[data-test-session="true"]') ? "chinees.test-session.v1" : LEARNING_SESSION_KEY;
 const LAST_LIST_KEY = "chinees.last-custom-list.v1";
 const CUSTOM_LISTS_DIRTY_KEY = "chinees.custom-lists-external-dirty";
 const OPEN_WORDS_AFTER_RELOAD_KEY = "chinees.open-words-after-reload";
@@ -57,7 +58,7 @@ function addSheetLink() {
 }
 
 function currentExerciseWordId() {
-  const session = readJson(LEARNING_SESSION_KEY, null);
+  const session = readJson(activeSessionKey(), null);
   if (!session || !Array.isArray(session.queue)) return null;
   const exercise = session.queue[session.index];
   return Number.isFinite(exercise?.wordId) ? exercise.wordId : null;

@@ -23,7 +23,7 @@ import { createCustomList, saveMistakesAsList, loadCustomLists, saveCustomLists,
 import { exercisesForArticle, relatedWordsForArticle } from "./lib/course";
 import { clearDailySets, createDailySet, loadDailySets, localDateKey, saveDailySets, type DailySet, type DailySetMap } from "./lib/dailySets";
 import { dailySetKey, dailyWordLevels, dailyHistoryEntries, emptyDailySelection, selectedDailyKeys, selectAllDaily, toggleDailyLevel, toggleDailyList, mergeDailySets, type DailySelection } from "./lib/dailyHistory";
-import { changeLearningDirection, createLearningSession, createFocusedLearningSession, advanceLearningSession, loadLearningSession, saveLearningSession, sessionMatches, type LearningSession } from "./lib/learningSession";
+import { changeLearningDirection, createLearningSession, createFocusedLearningSession, advanceLearningSession, loadLearningSession, saveLearningSession, sessionMatches, createTestSession, testWordIds, TEST_SESSION_KEY, type LearningSession } from "./lib/learningSession";
 import { emptyWordProgress, loadProgress, loadSettings, saveProgress, saveSettings, updateSkill, correctPracticeProgress } from "./lib/progress";
 import { searchWords } from "./lib/search";
 import { addCustomWord, loadCustomWords, type NewCustomWord } from "./lib/customWords";
@@ -33,7 +33,7 @@ import type { ContextualWordExample } from "./lib/wordExamples";
 import { extraExamplesForWord, tatoebaSentenceUrl, type TatoebaExample } from "./lib/tatoebaExamples";
 import type { Direction, HskLevel, ProgressMap, Skill, Word } from "./types";
 
-type Tab = "home" | "learn" | "guide" | "words" | "lists" | "write" | "sentences" | "settings";
+type Tab = "home" | "learn" | "guide" | "words" | "lists" | "write" | "test" | "test-session" | "sentences" | "settings";
 
 interface Settings {
   chineseFont: ChineseFontId;
@@ -94,7 +94,7 @@ const defaultSettings: Settings = {
   drawingPrecision: "normal",
 };
 
-type IconName = "learn" | "theory" | "words" | "lists" | "write" | "settings" | "plus" | "speaker" | "info" | "search" | "pencil" | "bookmark" | "bookmark-filled" | "save" | "share" | "copy" | "external" | "back";
+type IconName = "test" | "learn" | "theory" | "words" | "lists" | "write" | "settings" | "plus" | "speaker" | "info" | "search" | "pencil" | "bookmark" | "bookmark-filled" | "save" | "share" | "copy" | "external" | "back";
 function MonoIcon({ name, size = 22 }: { name: IconName; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
   return <svg {...common}>
@@ -102,6 +102,7 @@ function MonoIcon({ name, size = 22 }: { name: IconName; size?: number }) {
     {name === "theory" && <><path d="M8 3h9l4 4v14H8z"/><path d="M17 3v5h4M11 12h7M11 16h7M4 7v14"/></>}
     {name === "words" && <><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6M7 17h9"/></>}
     {name === "lists" && <><path d="M9 6h12M9 12h12M9 18h12"/><path d="m3 6 1.5 1.5L7 4m-4 8 1.5 1.5L7 10m-4 8 1.5 1.5L7 16"/></>}
+    {name === "test" && <><rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1" fill="var(--background)"/><path d="m8 11 2 2 4-4M8 17h8"/></>}
     {name === "write" && <><path d="M4 20h16M5 16l-.5 3.5L8 19l11-11-3-3z"/><path d="m14 7 3 3"/></>}
     {name === "settings" && <><circle cx="12" cy="12" r="3"/><path d="m19 13 2 1-1.5 3-2.1-.5c-.5.5-1 .8-1.6 1L15 20h-3l-.6-2.5c-.6-.2-1.2-.5-1.7-1l-2.1.5L6 14l2-1a7 7 0 0 1 0-2l-2-1 1.6-3 2.1.5c.5-.5 1.1-.8 1.7-1L12 4h3l.8 2.5c.6.2 1.1.5 1.6 1l2.1-.5L21 10l-2 1a8 8 0 0 1 0 2Z" transform="translate(-1.5)"/></>}
     {name === "plus" && <path d="M12 5v14M5 12h14"/>}
@@ -124,7 +125,7 @@ const navItems: { id: Tab; label: string; icon: IconName }[] = [
   { id: "words", label: "Woorden", icon: "words" },
   { id: "sentences", label: "Zinnen", icon: "theory" },
   { id: "lists", label: "Lijsten", icon: "lists" },
-  { id: "write", label: "Schrijven", icon: "write" },
+  { id: "test", label: "Toets", icon: "test" },
 ];
 
 function levelLabel(level: HskLevel, custom = false) {
@@ -133,6 +134,7 @@ function levelLabel(level: HskLevel, custom = false) {
 
 function App() {
   const [tab, setTab] = useState<Tab>("home");
+  const inPractice = tab === "learn" || tab === "test-session";
   const [lastMainTab, setLastMainTab] = useState<Tab>("home");
   const [theme, setTheme] = useState<ThemePreference>(() => { const saved = localStorage.getItem("chinees.theme"); return saved === "light" || saved === "dark" ? saved : "system"; });
   const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
@@ -153,6 +155,10 @@ function App() {
   const [articleProgress, setArticleProgress] = useState<ArticleProgressMap>(() => loadArticleProgress());
   const [customLists, setCustomLists] = useState<CustomWordList[]>(() => loadCustomLists());
   const [learningSession, setLearningSession] = useState<LearningSession | null>(() => loadLearningSession());
+  const [testSession, setTestSession] = useState<LearningSession | null>(() => loadLearningSession(TEST_SESSION_KEY));
+  const [testLevels, setTestLevels] = useState<HskLevel[] | null>(null);
+  const [testCount, setTestCount] = useState<string | null>(null);
+  useEffect(() => saveLearningSession(testSession, TEST_SESSION_KEY), [testSession]);
   const [selectedDay, setSelectedDay] = useState<DailySet | null>(null);
   const [selectedWord, setSelectedWord] = useState<Word | null>(null);
   const [explorer, setExplorer] = useState<{ kind: "character" | "sound"; word: Word | null; character?: string } | null>(null);
@@ -250,14 +256,16 @@ function App() {
 
   function updateSettings(patch: Partial<Settings>) {
     if (patch.scriptMode && patch.scriptMode !== settings.scriptMode) {
-      setLearningSession(current => {
+      const resetWritingDraft = (current: LearningSession | null) => {
         if (!current?.pendingPinyin?.writingMistakes || current.revealed) return current;
         const word = words.find(item => item.id === current.pendingPinyin?.answerWordId) ?? words.find(item => item.id === current.queue[current.index]?.wordId);
         if (!word) return current;
         const simplified = word.custom ? toSimplified(word.hanzi) : word.hanzi;
         if (traditionalWord(word) === simplified) return current;
         return { ...current, pendingPinyin: { ...current.pendingPinyin, writingMistakes: undefined } };
-      });
+      };
+      setLearningSession(resetWritingDraft);
+      setTestSession(resetWritingDraft);
     }
     setSettings((current) => ({ ...current, ...patch }));
   }
@@ -333,7 +341,7 @@ function App() {
 
   return (
     <div className="app-shell" data-app-theme={effectiveTheme}>
-      {tab !== "learn" && tab !== "words" && <header className="topbar">
+      {!inPractice && tab !== "words" && <header className="topbar">
         <button className="brand" onClick={() => setTab("home")} aria-label="Ga naar vandaag">
           <span className="brand-mark">中</span>
           <span>
@@ -382,8 +390,9 @@ function App() {
             onOpenDay={setSelectedDay}
           />
         )}
-        {tab === "learn" && (
+        {inPractice && (
           <Learn
+            key={tab}
             onExplore={openExplorer}
             onSoundExplore={openSoundExplorer}
             onToneHintsChange={toneHints => updateSettings({ toneHints })}
@@ -391,9 +400,9 @@ function App() {
             onScriptModeChange={scriptMode => updateSettings({ scriptMode })}
             onSaveMistakes={(completed) => setCustomLists(current => saveMistakesAsList(current, sessionMistakes(completed)))}
             progress={progress}
-            session={learningSession}
+            session={tab === "test-session" ? testSession : learningSession}
             settings={settings}
-            onSessionChange={setLearningSession}
+            onSessionChange={tab === "test-session" ? setTestSession : setLearningSession}
             onRate={rate}
             onCorrectResult={(previous, corrected) => setProgress(current => correctPracticeProgress(current, previous, corrected))}
             lists={customLists}
@@ -415,7 +424,7 @@ function App() {
                 }))];
               });
             }}
-            onExit={() => setTab("home")}
+            onExit={() => setTab(tab === "test-session" ? "test" : "home")}
           />
         )}
         {tab === "sentences" && <SentencePractice speechRate={settings.speechRate} dailySets={dailySets} showSandhi={settings.showSandhi} onSandhiChange={showSandhi => updateSettings({ showSandhi })} />}
@@ -462,6 +471,23 @@ function App() {
             onPractice={(list) => openListSession(`custom:${list.id}`, list.wordIds, list.name, list.direction)}
           />
         )}
+        {tab === "test" && <TestSetup
+          history={dailyHistory}
+          session={testSession}
+          selectedLevels={testLevels}
+          onLevelsChange={setTestLevels}
+          requestedCount={testCount}
+          onCountChange={setTestCount}
+          onResume={() => setTab("test-session")}
+          onWrite={() => { setWritingWord(null); setTab("write"); }}
+          onStart={(pool, count) => {
+            if (testSession && testSession.index < testSession.queue.length && !window.confirm("Je lopende toets vervangen door een nieuwe toets?")) return;
+            const next = createTestSession(pool, count);
+            if (!next) return;
+            setTestSession(next);
+            setTab("test-session");
+          }}
+        />}
         {tab === "write" && (
           <Writing
             words={words.filter((word) => word.custom || settings.levels.includes(word.level))}
@@ -484,6 +510,7 @@ function App() {
                 setDailySets({});
                 setArticleProgress({});
                 setLearningSession(null);
+                setTestSession(null);
                 clearDailySets();
               }
             }}
@@ -491,13 +518,13 @@ function App() {
         )}
       </main>
 
-      {tab !== "learn" && <nav className="bottom-nav" aria-label="Hoofdnavigatie">
+      {!inPractice && <nav className="bottom-nav" aria-label="Hoofdnavigatie">
         {navItems.map((item) => (
           <button
             key={item.id}
-            className={tab === item.id ? "active" : ""}
+            className={tab === item.id || (tab === "write" && item.id === "test") ? "active" : ""}
             onClick={() => setTab(item.id)}
-            aria-current={tab === item.id ? "page" : undefined}
+            aria-current={tab === item.id || (tab === "write" && item.id === "test") ? "page" : undefined}
           >
             <span aria-hidden="true"><MonoIcon name={item.icon} size={21} /></span>
             {item.label}
@@ -550,6 +577,50 @@ function App() {
       )}
     </div>
   );
+}
+
+function TestSetup({ history, session, selectedLevels, onLevelsChange, requestedCount, onCountChange, onResume, onStart, onWrite }: {
+  history: DailySet[];
+  session: LearningSession | null;
+  selectedLevels: HskLevel[] | null;
+  onLevelsChange: (levels: HskLevel[] | null) => void;
+  requestedCount: string | null;
+  onCountChange: (count: string) => void;
+  onResume: () => void;
+  onStart: (pool: number[], count: number) => void;
+  onWrite: () => void;
+}) {
+  const availableLevels = useMemo(() => hskLevels.filter(level => testWordIds(history, words, [level]).length > 0), [history]);
+  const levels = (selectedLevels ?? availableLevels).filter(level => availableLevels.includes(level));
+  const pool = useMemo(() => testWordIds(history, words, levels), [history, levels]);
+  const count = requestedCount ?? String(Math.min(20, pool.length || 20));
+  const setCount = onCountChange;
+  const validCount = Number.isInteger(Number(count)) && Number(count) >= 1 && Number(count) <= pool.length;
+  const active = session && session.index < session.queue.length;
+  useEffect(() => {
+    if (pool.length && Number(count) > pool.length) onCountChange(String(pool.length));
+  }, [pool.length, count, onCountChange]);
+  return <div className="page test-page">
+    {session && <section className="practice-shortcuts test-resume" aria-label="Laatste toets"><div>
+      <button type="button" onClick={onResume}><strong>{active ? "Hervat je toets" : "Bekijk je laatste toets"}</strong><small>{active ? `Woord ${session.index + 1} van ${session.queue.length}` : `${sessionScore(session).percent}% correct · ${session.queue.length} woorden`}</small></button>
+    </div></section>}
+    <form className="today-card test-setup" onSubmit={event => { event.preventDefault(); if (validCount) onStart(pool, Number(count)); }}>
+      <h1>Nieuwe toets</h1>
+      <div className="test-setup-heading"><span>HSK-niveaus</span><button type="button" className="text-button" onClick={() => onLevelsChange(levels.length === availableLevels.length ? [] : null)} disabled={!availableLevels.length}>{levels.length === availableLevels.length ? "Wis selectie" : "Selecteer alles"}</button></div>
+      <div className="test-levels" role="group" aria-label="HSK-niveaus">
+        {hskLevels.map(level => <button type="button" key={level} className={levels.includes(level) ? "active" : ""} disabled={!availableLevels.includes(level)} aria-pressed={levels.includes(level)} onClick={() => onLevelsChange(levels.includes(level) ? levels.filter(item => item !== level) : [...levels, level])}>HSK {level}</button>)}
+      </div>
+      <div className="test-setup-heading"><label htmlFor="test-word-count">Aantal woorden</label><small>{pool.length} beschikbaar</small></div>
+      <input id="test-word-count" className="test-word-count" type="number" inputMode="numeric" min={1} max={pool.length || 1} step={1} required value={count} onChange={event => setCount(event.target.value)} disabled={!pool.length}/>
+      <div className="test-presets" role="group" aria-label="Aantal woorden kiezen">
+        {[10, 20, 30, 50].filter(n => n < pool.length).map(n => <button type="button" key={n} aria-pressed={Number(count) === n} onClick={() => setCount(String(n))}>{n}</button>)}
+        {pool.length > 0 && <button type="button" aria-pressed={Number(count) === pool.length} onClick={() => setCount(String(pool.length))}>Alles</button>}
+      </div>
+      {!pool.length && <p className="test-empty" role="status">{availableLevels.length ? "Selecteer minstens één HSK-niveau." : "Maak eerst een daglijst aan."}</p>}
+      <button className="button primary-button" type="submit" disabled={!validCount}>Start toets</button>
+    </form>
+    <button className="text-button" type="button" onClick={onWrite}>Alleen schrijven oefenen</button>
+  </div>;
 }
 
 function Home({
@@ -1220,14 +1291,16 @@ function Learn({
 
   function exitSession() {
     if (session && session.index < session.queue.length &&
-        !window.confirm("Oefensessie verlaten? Je voortgang blijft bewaard.")) return;
+        !window.confirm(session.test ? "Toets verlaten? Je voortgang blijft bewaard." : "Oefensessie verlaten? Je voortgang blijft bewaard.")) return;
     setSettingsOpen(false);
     onExit();
   }
 
   function restart() {
     if (!session) return;
-    onSessionChange(session.reviewOrigin ? createFocusedLearningSession(session.reviewOrigin, session.queue, session.title || "Gericht oefenen") : createLearningSession(session.date, session.wordIds, session.title, session.direction));
+    if (session.reviewOrigin) onSessionChange(createFocusedLearningSession(session.reviewOrigin, session.queue, session.title || "Gericht oefenen"));
+    else if (session.test) { const next = createTestSession(session.wordIds, session.wordIds.length); if (next) onSessionChange(next); }
+    else onSessionChange(createLearningSession(session.date, session.wordIds, session.title, session.direction));
   }
 
   if (!session?.queue.length) return <EmptyState title="Je daglijst wordt klaargezet" text="Ga even terug naar Vandaag en open de leersessie opnieuw." />;
@@ -1239,24 +1312,24 @@ function Learn({
     const saved = mistakesSaved || lists.some(list => list.mistakeSessionId === mistakes.id);
     return (
       <div className="page daily-complete">
-        <p className="eyebrow">Oefenlijst voltooid</p>
+        <p className="eyebrow">{session.test && !session.reviewOrigin ? "Toets voltooid" : "Oefenlijst voltooid"}</p>
         <h1>{session.title || "Resultaat"}</h1>
-        <p className="practice-score-directions">{[...new Set(session.queue.map(exercise => directionLabels[exercise.direction]))].join(" · ")}</p>
+        {!session.test && <p className="practice-score-directions">{[...new Set(session.queue.map(exercise => directionLabels[exercise.direction]))].join(" · ")}</p>}
         <PracticeScoreCard score={score}/>
         <PracticePartBreakdown scores={partScores} onRetry={part => onSessionChange(createFocusedLearningSession(session, part.retryExercises, practicePartLabels[part.part]))}/>
         <div className="completion-actions" role="group" aria-label="Volgende actie">
           {mistakes.wordIds.length > 0 ? <>
-            <button type="button" className="button primary-button completion-primary" onClick={() => onSessionChange(session.reviewOrigin ? createFocusedLearningSession(session.reviewOrigin, session.queue.filter(exercise => mistakes.wordIds.includes(exercise.wordId)), session.title || "Gericht oefenen") : createLearningSession(`mistakes:${Date.now()}`, mistakes.wordIds, "Nog oefenen", session.direction))}>
+            <button type="button" className="button primary-button completion-primary" onClick={() => onSessionChange(session.test || session.reviewOrigin ? createFocusedLearningSession(session.reviewOrigin ?? session, session.queue.filter(exercise => mistakes.wordIds.includes(exercise.wordId)), session.reviewOrigin ? session.title || "Gericht oefenen" : "Nog oefenen") : createLearningSession(`mistakes:${Date.now()}`, mistakes.wordIds, "Nog oefenen", session.direction))}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 6.1M20 4v7h-7"/></svg>
               <span>Oefen mijn fouten <small>{mistakes.wordIds.length} {mistakes.wordIds.length === 1 ? "woord" : "woorden"}</small></span><span className="completion-arrow" aria-hidden="true">›</span>
             </button>
             <div className="completion-secondary">
               <button type="button" disabled={saved} onClick={() => { onSaveMistakes(session); setMistakesSaved(true); }}><MonoIcon name={saved ? "bookmark-filled" : "bookmark"} size={21}/><span>{saved ? "Bewaard" : "Bewaar fouten"}</span></button>
               <button type="button" onClick={restart}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 6.1M20 4v7h-7"/></svg><span>Hele lijst opnieuw</span></button>
-              <button type="button" onClick={onExit}><MonoIcon name="learn" size={21}/><span>Terug naar Leren</span></button>
+              <button type="button" onClick={onExit}><MonoIcon name="learn" size={21}/><span>{session.test ? "Terug naar Toets" : "Terug naar Leren"}</span></button>
             </div>
           </> : <>
-            <button type="button" className="button primary-button completion-primary" onClick={onExit}><MonoIcon name="learn" size={21}/><span>Terug naar Leren</span><span className="completion-arrow" aria-hidden="true">›</span></button>
+            <button type="button" className="button primary-button completion-primary" onClick={onExit}><MonoIcon name="learn" size={21}/><span>{session.test ? "Terug naar Toets" : "Terug naar Leren"}</span><span className="completion-arrow" aria-hidden="true">›</span></button>
             <div className="completion-secondary single-action"><button type="button" onClick={restart}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 6.1M20 4v7h-7"/></svg><span>Hele lijst opnieuw</span></button></div>
           </>}
         </div>
@@ -1275,7 +1348,7 @@ function Learn({
     onSessionChange({
       ...activeSession,
       index: activeSession.index - 1,
-      direction: activeSession.reviewOrigin ? activeSession.queue[activeSession.index - 1].direction : activeSession.direction,
+      direction: activeSession.test || activeSession.reviewOrigin ? activeSession.queue[activeSession.index - 1].direction : activeSession.direction,
       revealed: !!activeSession.results?.[activeSession.index - 1],
       promptMode: "character",
       ratings: {},
@@ -1399,7 +1472,7 @@ function Learn({
   }
 
   return (
-    <div className="page learn-page">
+    <div className="page learn-page" data-test-session={session.test ? "true" : undefined}>
       <header className="session-toolbar">
         <button className="session-icon-button session-exit-button" type="button" aria-label="Sessie verlaten" title="Sessie verlaten" onClick={exitSession}>✕</button>
         <div className="session-progress" role="progressbar" aria-label="Voortgang oefensessie" aria-valuemin={0} aria-valuemax={session.queue.length} aria-valuenow={session.index + 1}>
@@ -1621,18 +1694,19 @@ function Learn({
             <details><summary>Resultaten per richting in deze reeks</summary>
               {directions.filter(direction => session.queue.some(exercise => exercise.direction === direction)).map(direction => {
                 const scores = session.wordIds.map(id => progress[id]?.directions?.[direction]);
-                const correct = scores.reduce((sum, score) => sum + (score?.correct || 0), 0);
-                const incorrect = scores.reduce((sum, score) => sum + (score?.incorrect || 0), 0);
+                const testResults = Object.values(session.results ?? {}).filter(result => result.direction === direction && result.reason !== "skipped");
+                const correct = session.test ? testResults.filter(result => result.correct).length : scores.reduce((sum, score) => sum + (score?.correct || 0), 0);
+                const incorrect = session.test ? testResults.filter(result => !result.correct && result.reason !== "revealed").length : scores.reduce((sum, score) => sum + (score?.incorrect || 0), 0);
                 return <p key={direction}>{directionLabels[direction]}: {correct} goed · {incorrect} fout</p>;
               })}
             </details>
-            <p className="session-sheet-label">Oefenrichting</p>
-            <DirectionPicker initialDirection={session.direction} onApply={switchDirection}/>
+            {!session.test && <><p className="session-sheet-label">Oefenrichting</p>
+            <DirectionPicker initialDirection={session.direction} onApply={switchDirection}/></>}
             <div className="session-sheet-info">
               <span>{selectedListCount !== null ? "Geselecteerde daglijsten" : "Reeks"}</span>
               <strong>{selectedListCount !== null ? selectedListCount : (session.title || "Daglijst")}</strong>
             </div>
-            <button type="button" className="session-shuffle-button" onClick={shuffleRemaining} disabled={session.index >= session.queue.length - 2}>Schud resterende woorden</button>
+            {!session.test && <button type="button" className="session-shuffle-button" onClick={shuffleRemaining} disabled={session.index >= session.queue.length - 2}>Schud resterende woorden</button>}
           </section>
         </div>
       )}

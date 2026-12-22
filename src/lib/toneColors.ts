@@ -1,3 +1,4 @@
+import { activeLearningStorageKey } from "./learningSession";
 import { wordsData } from "../data/words";
 import { loadCustomWords } from "./customWords";
 import type { Word } from "../types";
@@ -299,7 +300,7 @@ function applySafariFallback(root: HTMLElement, index: ToneIndex) {
 
 function currentLearningWord(): Word | null {
   try {
-    const session = JSON.parse(localStorage.getItem("chinees.learning-session.v1") || "null");
+    const session = JSON.parse(localStorage.getItem(activeLearningStorageKey()) || "null");
     const exercise = session?.queue?.[session.index];
     if (!exercise) return null;
     const allWords = [...(wordsData as Word[]), ...loadCustomWords()];

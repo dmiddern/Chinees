@@ -5,10 +5,12 @@ const headerMap = {
   words: { title: "Woorden", icon: "词" },
   lists: { title: "Lijsten", icon: "☷" },
   write: { title: "Schrijven", icon: "写" },
+  test: { title: "Toets", icon: "考" },
   settings: { title: "Instellingen", icon: "⚙" },
 };
 
 function activeTab() {
+  if (document.querySelector(".writing-page")) return "write";
   const activeNav = document.querySelector('.bottom-nav button[aria-current="page"]');
   if (activeNav) {
     const label = activeNav.textContent?.trim().toLowerCase();
@@ -16,7 +18,7 @@ function activeTab() {
     if (label?.includes("theorie")) return "guide";
     if (label?.includes("woorden")) return "words";
     if (label?.includes("lijsten")) return "lists";
-    if (label?.includes("schrijven")) return "write";
+    if (label?.includes("toets")) return "test";
     if (label?.includes("instellingen")) return "settings";
   }
 

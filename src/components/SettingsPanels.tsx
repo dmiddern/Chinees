@@ -40,7 +40,7 @@ function validateBackup(value:unknown):Record<string,string>{
  if(!object(value)||value.format!=="chinees-backup"||value.version!==1||!object(value.entries))throw Error("Dit is geen geldige Chinees-back-up.");
  const entries:Record<string,string>={};
  for(const [key,raw] of Object.entries(value.entries)){if(!allowedKey(key)||typeof raw!=="string")throw Error("Ongeldige opslaggegevens.");if(key==="chinees.theme"){if(!["light","dark","system"].includes(raw))throw Error("Ongeldig thema.");}
- else if(["chinees.progress.v1","chinees.settings.v1","chinees.daily-sets.v1","chinees-article-progress-v1","chinees.hanzi-practice.v1","chinese-custom-words-v1","chinees.custom-lists.v1","chinees.learning-session.v1","chinees.sentence-practice.v1","chinees.last-practice-mistakes.v1"].includes(key)){const parsed:unknown=JSON.parse(raw);
+ else if(["chinees.progress.v1","chinees.settings.v1","chinees.daily-sets.v1","chinees-article-progress-v1","chinees.hanzi-practice.v1","chinese-custom-words-v1","chinees.custom-lists.v1","chinees.learning-session.v1","chinees.test-session.v1","chinees.sentence-practice.v1","chinees.last-practice-mistakes.v1"].includes(key)){const parsed:unknown=JSON.parse(raw);
  if(["chinees.progress.v1","chinees.settings.v1","chinees.daily-sets.v1","chinees-article-progress-v1","chinees.hanzi-practice.v1"].includes(key)&&!object(parsed))throw Error("Ongeldige gegevens voor "+key);
  if(["chinese-custom-words-v1","chinees.custom-lists.v1"].includes(key)&&!Array.isArray(parsed))throw Error("Ongeldige woorden of lijsten.");
  if(key==="chinees.progress.v1"&&object(parsed)&&Object.values(parsed).some(item=>!object(item)||!object(item.meaning)||!object(item.pronunciation)||!object(item.writing)))throw Error("Ongeldige leerresultaten.");

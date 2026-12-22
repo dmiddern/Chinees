@@ -1,8 +1,9 @@
 const LEARNING_SESSION_KEY = "chinees.learning-session.v1";
+const activeSessionKey = () => document.querySelector('.learn-page[data-test-session="true"]') ? "chinees.test-session.v1" : LEARNING_SESSION_KEY;
 
 function hasActiveExercise() {
   try {
-    const session = JSON.parse(localStorage.getItem(LEARNING_SESSION_KEY) || "null");
+    const session = JSON.parse(localStorage.getItem(activeSessionKey()) || "null");
     if (!session || !Array.isArray(session.queue)) return false;
     const exercise = session.queue[session.index];
     return Number.isFinite(exercise?.wordId);
