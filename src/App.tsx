@@ -22,7 +22,7 @@ import { loadArticleProgress, recordArticleQuiz, saveArticleProgress, updateArti
 import { createCustomList, saveMistakesAsList, loadCustomLists, saveCustomLists, toggleWordInList, type CustomWordList } from "./lib/customLists";
 import { exercisesForArticle, relatedWordsForArticle } from "./lib/course";
 import { clearDailySets, createDailySet, loadDailySets, localDateKey, saveDailySets, type DailySet, type DailySetMap } from "./lib/dailySets";
-import { dailySetKey, dailyWordLevels, dailyHistoryEntries, emptyDailySelection, selectedDailyKeys, selectAllDaily, toggleDailyLevel, toggleDailyList, type DailySelection } from "./lib/dailyHistory";
+import { dailySetKey, dailyWordLevels, dailyHistoryEntries, emptyDailySelection, selectedDailyKeys, selectAllDaily, toggleDailyLevel, toggleDailyList, mergeDailySets, type DailySelection } from "./lib/dailyHistory";
 import { changeLearningDirection, createLearningSession, advanceLearningSession, loadLearningSession, saveLearningSession, sessionMatches, type LearningSession } from "./lib/learningSession";
 import { emptyWordProgress, loadProgress, loadSettings, saveProgress, saveSettings, updateSkill, correctPracticeProgress } from "./lib/progress";
 import { searchWords } from "./lib/search";
@@ -314,7 +314,7 @@ function App() {
     updateSettings({ direction });
     const setIds = sortedSets.map((set) => `${set.date}:${set.createdAt}`);
     const title = sortedSets.length === 1
-      ? formatDailyDate(sortedSets[0].date).toLocaleLowerCase("nl-BE")
+      ? (sortedSets[0].mergedFromCount ? "Samengevoegde lijst" : formatDailyDate(sortedSets[0].date).toLocaleLowerCase("nl-BE"))
       : `${sortedSets.length} geselecteerde lijsten`;
     openListSession(`review:${setIds.join(",")}`, wordIds, title, direction);
     setSelectedDay(null);
@@ -368,6 +368,10 @@ function App() {
             onStart={startToday}
             onGenerate={generateDailySet}
             onPracticeDays={startDailySetReview}
+            onMergeDays={(sets) => {
+              setDailySets(current => mergeDailySets(current, sets));
+              setSelectedDay(current => current && sets.includes(current) ? null : current);
+            }}
             onDeleteDays={(sets) => {
               const selected = new Set(sets);
               setDailySets(current => Object.fromEntries(Object.entries(current).filter(([, set]) => !selected.has(set))));
@@ -561,6 +565,7 @@ function Home({
   onStart,
   onGenerate,
   onPracticeDays,
+  onMergeDays,
   onDeleteDays,
   onWrite,
   onToggleLevel,
@@ -578,6 +583,7 @@ function Home({
   onStart: (direction: Direction) => void;
   onGenerate: () => void;
   onPracticeDays: (sets: DailySet[], direction: Direction) => void;
+  onMergeDays: (sets: DailySet[]) => void;
   onDeleteDays: (sets: DailySet[]) => void;
   onWrite: () => void;
   onToggleLevel: (level: HskLevel) => void;
@@ -612,6 +618,14 @@ function Home({
   const selectedWordCount = new Set(selectedSets.flatMap((set) => set.wordIds)).size;
   const allSelected = history.length > 0 && selectedSets.length === history.length;
   const levelSelections = hskLevels.filter(level => historyEntries.some(entry => entry.levels.includes(level)));
+
+  function mergeSelectedSets() {
+    if (selectedSets.length < 2) return;
+    if (!window.confirm(`${selectedSets.length} daglijsten vervangen door één lijst met ${selectedWordCount} unieke woorden?\nDe datum van de meest recente lijst en je leervoortgang blijven behouden.`)) return;
+    const latest = [...selectedSets].sort((a, b) => b.createdAt - a.createdAt)[0];
+    onMergeDays(selectedSets);
+    setDailySelection({ ...emptyDailySelection(), includedKeys: [dailySetKey(latest)] });
+  }
 
   function deleteSelectedSets() {
     const count = selectedSets.length;
@@ -707,6 +721,10 @@ function Home({
               >
                 {allSelected ? "Wis selectie" : "Selecteer alles"}
               </button>
+              {selectedSets.length > 1 && <button type="button" className="daily-merge-selected" onClick={mergeSelectedSets} aria-label={`Voeg ${selectedSets.length} geselecteerde daglijsten samen`} title="Samenvoegen tot één daglijst">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4v4a4 4 0 0 0 4 4h12M4 20v-4a4 4 0 0 1 4-4M16 8l4 4-4 4"/></svg>
+                <span>Samenvoegen</span>
+              </button>}
               {selectedSets.length > 0 && <button type="button" className="daily-delete-selected" onClick={deleteSelectedSets} aria-label={`Verwijder ${selectedSets.length} geselecteerde daglijsten`} title="Verwijder selectie">
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" /></svg>
                 <span>{selectedSets.length}</span>
@@ -744,7 +762,7 @@ function Home({
                   <span className="daily-check" aria-hidden="true">{selected ? "✓" : ""}</span>
                   <span>
                     <strong>{formatDailyDate(set.date)} · {new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit" }).format(new Date(set.createdAt))}</strong>
-                    <small>{dayWords.length} woorden{levels.length > 0 && ` · HSK ${levels.join(", ")}`}</small>
+                    <small>{dayWords.length} woorden{levels.length > 0 && ` · HSK ${levels.join(", ")}`}{set.mergedFromCount && ` · ${set.mergedFromCount} lijsten samengevoegd`}</small>
                   </span>
                   <span className="daily-word-preview">{dayWords.slice(0, 5).map(displayWordHanzi).join(" · ")}</span>
                 </button>
@@ -2877,7 +2895,7 @@ function DailySetSheet({
     <div className="sheet-backdrop" onClick={onClose}>
       <article className="word-sheet daily-set-sheet" onClick={(event) => event.stopPropagation()}>
         <button className="sheet-close" onClick={onClose} aria-label="Sluiten">×</button>
-        <p className="eyebrow">Daglijst</p>
+        <p className="eyebrow">{set.mergedFromCount ? "Samengevoegde daglijst" : "Daglijst"}</p>
         <h2>{formatDailyDate(set.date)}</h2>
         <p className="daily-set-meta">{dayWords.length} woorden{levels.length > 0 && ` · HSK ${levels.join(", ")}`}</p>
         <div className="daily-set-practice">

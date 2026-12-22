@@ -9,6 +9,7 @@ export interface DailySet {
   wordIds: number[];
   levels: HskLevel[];
   createdAt: number;
+  mergedFromCount?: number;
 }
 
 export type DailySetMap = Record<string, DailySet>;

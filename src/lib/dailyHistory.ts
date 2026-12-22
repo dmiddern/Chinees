@@ -1,4 +1,4 @@
-import type { DailySet } from "./dailySets";
+import type { DailySet, DailySetMap } from "./dailySets";
 import type { HskLevel, Word } from "../types";
 
 export const dailySetKey = (set: DailySet) => `${set.date}:${set.createdAt}`;
@@ -75,4 +75,27 @@ export function toggleDailyList(entries: HistoryEntries, selection: DailySelecti
     includedKeys: covered ? selection.includedKeys : [...new Set([...selection.includedKeys, key])],
     excludedKeys: selection.excludedKeys.filter(item => item !== key),
   };
+}
+
+/** Replace the selected lists with a single list at the most recent selected date. */
+export function mergeDailySets(current: DailySetMap, sets: readonly DailySet[]): DailySetMap {
+  const selected = new Set(sets);
+  const entries = Object.entries(current)
+    .filter(([, set]) => selected.has(set))
+    .sort(([, a], [, b]) => a.createdAt - b.createdAt);
+  if (entries.length < 2) return current;
+
+  const [latestKey, latest] = entries[entries.length - 1];
+  const sources = entries.map(([, set]) => set);
+  const merged: DailySet = {
+    ...latest,
+    wordIds: [...new Set(sources.flatMap(set => set.wordIds))],
+    levels: [...new Set(sources.flatMap(set => set.levels))]
+      .sort((a, b) => parseInt(String(a), 10) - parseInt(String(b), 10)),
+    mergedFromCount: sources.reduce((count, set) => count + (set.mergedFromCount ?? 1), 0),
+  };
+  const next = { ...current };
+  for (const [key] of entries) delete next[key];
+  next[latestKey] = merged;
+  return next;
 }
