@@ -946,15 +946,14 @@ function PracticePartBreakdown({ scores, onRetry }: { scores: PracticePartScore[
       const label = practicePartLabels[score.part];
       const total = score.correct + score.incorrect;
       const retryCount = score.retryExercises.length;
-      return <div key={score.part} className="practice-part-row">
+      return <div key={score.part} className="practice-part-row" style={{ gridTemplateColumns: "minmax(0, 1fr) auto 44px" }}>
         <div className="practice-part-label">
           <span>{label}</span>
           <div className="practice-part-track" aria-hidden="true"><div style={{ width: `${score.correct / total * 100}%` }}/></div>
         </div>
         <strong className={score.incorrect ? "" : "practice-part-perfect"} aria-label={`${score.correct} van ${total} goed`}>{score.correct}/{total}</strong>
-        {retryCount > 0 ? <button type="button" className="practice-part-retry" onClick={() => onRetry(score)} aria-label={`Oefen ${retryCount} woorden met fouten bij ${label}`} title={`Oefen fouten bij ${label}`}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 6.1M20 4v7h-7"/></svg>
-          <span>Oefen {retryCount}</span>
+        {retryCount > 0 ? <button type="button" className="practice-part-retry" onClick={() => onRetry(score)} aria-label={`Oefen ${retryCount} woorden met fouten bij ${label}`} title={`Oefen ${retryCount} woorden met fouten bij ${label}`}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 6.1M20 4v7h-7"/></svg>
         </button> : score.incorrect === 0 ? <span className="practice-part-check" aria-label="Geen fouten">✓</span> : <span/>}
       </div>;
     })}
