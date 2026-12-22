@@ -1517,7 +1517,7 @@ h2 { font-size: 20px; letter-spacing: -0.025em; }
 .daily-history-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .daily-history-actions .daily-select-all { min-height: 44px; }
 .daily-history .section-heading:has(.daily-merge-selected) { flex-wrap: wrap; gap: 8px; }
-.daily-merge-selected { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 12px; background: var(--background); color: var(--accent-hover); font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.daily-merge-selected { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 8px; border: 1px solid var(--accent); border-radius: 12px; background: var(--background); color: var(--accent-hover); cursor: pointer; }
 .daily-history .daily-history-levels { flex-wrap: wrap; margin: 0 0 12px; overflow: visible; }
 .daily-history-levels button { min-height: 44px; white-space: nowrap; }
 .daily-delete-selected { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 8px 10px; border: 1px solid #a54438; border-radius: 12px; background: #a54438; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }

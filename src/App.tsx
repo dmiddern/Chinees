@@ -722,8 +722,7 @@ function Home({
                 {allSelected ? "Wis selectie" : "Selecteer alles"}
               </button>
               {selectedSets.length > 1 && <button type="button" className="daily-merge-selected" onClick={mergeSelectedSets} aria-label={`Voeg ${selectedSets.length} geselecteerde daglijsten samen`} title="Samenvoegen tot één daglijst">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4v4a4 4 0 0 0 4 4h12M4 20v-4a4 4 0 0 1 4-4M16 8l4 4-4 4"/></svg>
-                <span>Samenvoegen</span>
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4v4a4 4 0 0 0 4 4h12M4 20v-4a4 4 0 0 1 4-4M16 8l4 4-4 4"/></svg>
               </button>}
               {selectedSets.length > 0 && <button type="button" className="daily-delete-selected" onClick={deleteSelectedSets} aria-label={`Verwijder ${selectedSets.length} geselecteerde daglijsten`} title="Verwijder selectie">
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" /></svg>
