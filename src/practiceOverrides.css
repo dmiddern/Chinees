@@ -25,3 +25,65 @@
   box-shadow: inset 0 0 0 2px var(--primary);
   background: var(--background);
 }
+
+/* Keep Dutch and Pinyin answers aligned in every practice and test direction. */
+#practice-answer-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+  flex: 0 0 auto;
+  text-align: left;
+}
+
+#practice-answer-form > label {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--primary);
+}
+
+#practice-answer-form > input + label {
+  margin-top: 4px;
+}
+
+#practice-answer-form > :is(#meaning-answer, #pinyin-answer) {
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fffdfa;
+  color: var(--primary);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+:root[data-app-theme="dark"] #practice-answer-form > :is(#meaning-answer, #pinyin-answer) {
+  background: var(--surface);
+}
+
+#practice-answer-form > :is(#meaning-answer, #pinyin-answer)::placeholder {
+  color: var(--secondary);
+  opacity: 1;
+}
+
+#practice-answer-form > :is(#meaning-answer, #pinyin-answer):focus {
+  border-color: var(--accent-hover);
+}
+
+#practice-answer-form > :is(#meaning-answer, #pinyin-answer):focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 1px;
+}
+
+#practice-answer-form > .pinyin-tone-toolbar {
+  margin: 0;
+}
