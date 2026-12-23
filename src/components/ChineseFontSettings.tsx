@@ -65,7 +65,6 @@ export default function ChineseFontSettings({ value, onChange, quickFonts, onQui
       <section className="settings-card chinese-font-content">
         
         <label className="settings-sample-input"><strong>Voorbeeldtekst</strong><input value={sample} maxLength={70} onChange={event => setSample(event.target.value)} placeholder={displayHanzi(SAMPLE)}/></label>
-        <p className="settings-footnote">Vink aan welke lettertypes je met de knop 字 tijdens het oefenen wilt doorlopen. Je standaardlettertype is altijd inbegrepen. Ontbrekende karakters verschijnen in het standaardlettertype.</p>
         {groups.map(group => <section key={group.title}><h3>{group.title}</h3><p className="chinese-font-group-description">{group.description} · {group.difficulty}</p><div className="chinese-font-options" role="group" aria-label={group.title}>
           {CHINESE_FONTS.filter(font => group.ids.includes(font.id)).map(font => <div key={font.id} className="settings-font-item">
             <button type="button" className="chinese-font-option" aria-pressed={value === font.id}
