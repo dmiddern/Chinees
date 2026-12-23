@@ -977,7 +977,7 @@ function ScriptSwitch({ mode, onChange }: { mode: ScriptMode; onChange: (mode: S
 const quickFontSymbols: Record<QuickFontMode, string> = {
   normal: "字", default: "宋", sans: "黑", wenkai: "楷", fangsong: "仿", yozai: "文",
   jason1: "手", jason8: "写", kai: "楷", xiaowei: "文", kuaile: "圆", qingke: "黑",
-  longcang: "行", liujian: "草", kuangcao: "草", zhimang: "行", lishu: "隶", seal: "篆",
+  longcang: "行", liujian: "草", kuangcao: "草", zhimang: "行", ramega: "笔", shangqian: "连", lishu: "隶", seal: "篆",
 };
 
 function QuickFontSwitch({ mode, defaultFont, selected, onChange }: { mode: QuickFontMode; defaultFont: ChineseFontId; selected: ChineseFontId[]; onChange: (mode: QuickFontMode) => void }) {

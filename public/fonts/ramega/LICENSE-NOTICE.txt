@@ -1,0 +1,10 @@
+瑞美加张清平硬笔行书 (Ramega ZhangQingpingYingbiXingshu), version 1.1
+Copyright Ramega / 瑞美加版权所有. Written by Zhang Qingping (张清平), font packaged by Ramega (瑞美加).
+Author release and license: http://www.cnprint.org/bbs/thread/165/340284/
+Reproduced author statement (source: https://www.maoken.com/freefonts/14986.html):
+瑞美加张清平硬笔行书无须书面授权，可自由商用。禁止修改再发布，禁止收费转售。
+Free commercial use without written authorization; no modified redistribution or paid resale. The source also lists website and H5 UI use as permitted, but indicates native software embedding needs clarification. This app serves the original font unchanged on a website.
+Font metadata: Free for comecial used. www.52type.com.
+Unmodified original version 1.1 distributed via @fontpkg/ramega-zhang-qingping-yingbi-xingshu@1.1.0.
+SHA256: df9bdf0601e69eaa2c875fee0d0f1896f69255a22ef2f5f7c15752cfece6aa24
+This notice records source and copyright, not a new license grant.

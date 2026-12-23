@@ -42,7 +42,7 @@ export default function ChineseFontSettings({ value, onChange, quickFonts, onQui
     { title: "楷书 · kǎishū", description: "Regelmatig penseelschrift en verwante stijlen", difficulty: "Goed leesbaar", ids: ["wenkai","kai"] },
     { title: "手写体 · shǒuxiětǐ", description: "Modern handschrift", difficulty: "Goed leesbaar", ids: ["yozai","jason1","jason8"] },
     { title: "圆体 · yuántǐ", description: "Afgeronde, speelse vormen", difficulty: "Goed leesbaar", ids: ["kuaile"] },
-    { title: "行书 · xíngshū", description: "Vloeiend, halfcursief handschrift", difficulty: "Moeilijker", ids: ["zhimang","longcang"] },
+    { title: "行书 · xíngshū", description: "Vloeiend, halfcursief handschrift", difficulty: "Moeilijker", ids: ["zhimang","longcang","ramega","shangqian"] },
     { title: "草书 · cǎoshū", description: "Sterk cursieve kalligrafie", difficulty: "Zeer moeilijk", ids: ["liujian"] },
     { title: "狂草 · kuángcǎo", description: "Extreme, expressieve cursieve kalligrafie", difficulty: "Extreem moeilijk", ids: ["kuangcao"] },
     { title: "隶书 · lìshū", description: "Kanselarijschrift en verwante vormen", difficulty: "Moeilijker", ids: ["lishu"] },

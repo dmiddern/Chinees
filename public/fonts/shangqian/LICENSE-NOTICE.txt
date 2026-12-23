@@ -1,0 +1,8 @@
+平方上上谦体 (PING FANG SHAGN SHANG QIAN), version 1.00, 2022-05-30
+Copyright 平方造字中心 / 平方造字.
+Official font listing and terms: https://www.17font.com/font/detail/6a321750333e11edbee8c71897523854.html
+Author statement: 该字体线上线下全媒体免费商用，但是不得修改或制作衍生字体，不得直接将字库出售，不得将字体用于违法用途。
+Free online and offline media commercial use; no modification, derivatives, direct resale or unlawful use. Webfont integration and noncommercial redistribution are listed as allowed by https://fonts.zeoseven.com/items/511/.
+Unmodified original TTF distributed via @fontpkg/ping-fang-shagn-shang-qian@1.0.0.
+SHA256: 8b2cf9d3b620dc2a65df85df8b6b361ed6d24d6ce082f3d4d37b72b8283bfb77
+This notice records source and copyright, not a new license grant.

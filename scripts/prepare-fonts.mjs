@@ -90,6 +90,27 @@ for (const font of standalone) {
   console.log("FONT READY "+font.id+": "+bytes.length+" bytes, verified Git blob");
 }
 
+/* Unmodified pen handwriting TTFs from pinned packages. The original authors
+   allow free use, with no modification or direct resale. Keep attribution and
+   the source license statements with each locally served webfont. */
+const penFonts = [
+  { id: "ramega", family: "Ramega ZhangQingpingYingbiXingshu", pkg: "@fontpkg/ramega-zhang-qingping-yingbi-xingshu@1.1.0", file: "瑞美加张清平行楷.ttf", size: 10549396, sha256: "df9bdf0601e69eaa2c875fee0d0f1896f69255a22ef2f5f7c15752cfece6aa24" },
+  { id: "shangqian", family: "PING FANG SHAGN SHANG QIAN", pkg: "@fontpkg/ping-fang-shagn-shang-qian@1.0.0", file: "PingFangShangShangQianTi-2.ttf", size: 3568444, sha256: "8b2cf9d3b620dc2a65df85df8b6b361ed6d24d6ce082f3d4d37b72b8283bfb77" },
+];
+for (const font of penFonts) {
+  const temp = await mkdtemp(join(tmpdir(), "chinees-pen-font-"));
+  try {
+    const out = JSON.parse(execFileSync("npm", ["pack", font.pkg, "--ignore-scripts", "--json", "--pack-destination", temp], { encoding: "utf8", maxBuffer: 8*1024*1024 }))[0];
+    const bytes = execFileSync("tar", ["-xOzf", join(temp, out.filename), "package/"+font.file], { maxBuffer: 20*1024*1024 });
+    if (bytes.length !== font.size || bytes.readUInt32BE(0) !== 0x00010000 || createHash("sha256").update(bytes).digest("hex") !== font.sha256) throw Error("Unexpected font bytes: "+font.id);
+    const dest = join(root, font.id);
+    await mkdir(dest, { recursive:true });
+    await writeFile(join(dest, "regular.ttf"), bytes);
+    await writeFile(join(dest, "font.css"), '@font-face { font-family: "'+font.family+'"; src: url("./regular.ttf") format("truetype"); font-style: normal; font-weight: 400; font-display: swap; }');
+    console.log("FONT READY "+font.id+": "+bytes.length+" bytes, verified SHA256");
+  } finally { await rm(temp, { recursive:true, force:true }); }
+}
+
 /* CaoShu Simp2Trad, mikhailcai / LXGW. Mirror the documented webfont
    distribution into the app; only accept font-face rules and WOFF2 assets. */
 {

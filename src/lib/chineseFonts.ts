@@ -14,6 +14,8 @@ export const CHINESE_FONTS = [
   { id: "liujian", name: "Liu Jian Mao Cao", style: "Snelle, cursieve kalligrafie", family: "Liu Jian Mao Cao" },
   { id: "kuangcao", name: "CaoShu Simp2Trad · 草书", style: "Expressieve cursieve kalligrafie naar Sun Guoting, door mikhailcai / LXGW. Vereenvoudigde invoer, traditionele schriftvormen.", family: "CaoShu Simp2Trad" },
   { id: "zhimang", name: "Zhi Mang Xing · 志莽行书", style: "Traditioneel vloeiend penseelschrift", family: "Zhi Mang Xing" },
+  { id: "ramega", name: "Ramega Zhang Qingping · 瑞美加张清平硬笔行书", style: "Vloeiend, halfcursief penhandschrift", family: "Ramega ZhangQingpingYingbiXingshu" },
+  { id: "shangqian", name: "Pingfang Shangshangqian · 平方上上谦体", style: "Snel, compact penhandschrift met verbonden streken", family: "PING FANG SHAGN SHANG QIAN" },
   { id: "lishu", name: "Alimama DaoLiTi · 阿里妈妈刀隶体", style: "Modern lettertype tussen kanselarijschrift en regulier schrift; © Alibaba", family: "Alimama DaoLiTi" },
   { id: "seal", name: "Jingfeng Zhongshan · 敬峰中山王篆", style: "Historisch zegelschrift; beperkt aantal karakters, overige in standaardlettertype", family: "JFZSKSealScript" },
 ] as const;
