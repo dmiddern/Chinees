@@ -71,6 +71,8 @@ for (const [id,family,pkg,preferred] of fonts) {
 /* Standalone, unmodified fonts. Use immutable upstream commits and copy the
    corresponding license notices alongside the served assets. */
 const standalone = [
+  { id: "jason1", family: "Jason Handwriting 1", url: "https://raw.githubusercontent.com/jasonhandwriting/JasonHandwriting/e488583c07077850aa4a2a6280baa20374cccde2/JasonHandwriting1.ttf", size: 8921060, gitBlob: "da8ebc797131f8b1f528ab9d241041fcfbffd8b8" },
+  { id: "jason8", family: "Jason Handwriting 8", url: "https://raw.githubusercontent.com/jasonhandwriting/JasonHandwriting/e488583c07077850aa4a2a6280baa20374cccde2/JasonHandwriting8.ttf", size: 8030664, gitBlob: "c7f4a3ed73cc3a498d2a897108212be03e19e1c8" },
   { id: "seal", family: "JFZSKSealScript", url: "https://raw.githubusercontent.com/SuperMate-Ai/JFZSKSealScript/a12bf04c0413da28e46cba3d16184ac91ad1bc96/fonts/JFZSKSealScript_V2.5.ttf", size: 1892668, gitBlob: "ed88bdbcebbc8fa24af5b88d55c80e4130d5afe1" },
   { id: "lishu", family: "Alimama DaoLiTi", url: "https://raw.githubusercontent.com/eternity6666/FontCollect/a0114fa29de7a21da353a1fcb4b5e16c7ae6610f/AlimamaDaoLiTi.ttf", size: 5159736, gitBlob: "c09e0842b03be1dfae31fd0e5304c2ffe46568fd" }
 ];

@@ -6,7 +6,8 @@ import SoundExplorer, { SoundIcon } from "./components/SoundExplorer";
 import { acceptedWordPinyin, baseHanziTones, basePinyin, formLabels, answerLabels, promptForms, availableAnswers, directionParts, makeDirection, isFlexible, checkSpelling, checkTones, isCombined, checkMeaning, directions, directionLabels, promptValue, matchingPromptWords, checkPinyinAnswer, pinyinFeedback, toneExerciseParts, toneExerciseAnswer, displayPinyinTones, normalizePinyin, pinyinToneSegments, dailyHanziTones } from "./lib/practiceDirections";
 import type { PromptForm, AnswerForm } from "./lib/practiceDirections";
 import { useEffect, useMemo, useRef, useState } from "react";
-import ChineseFontSettings, { applyChineseFont, normalizeChineseFont, fontLabel, preloadChineseFonts, exerciseFont, type ChineseFontId } from "./components/ChineseFontSettings";
+import ChineseFontSettings, { applyChineseFont, preloadChineseFonts } from "./components/ChineseFontSettings";
+import { normalizeChineseFont, fontLabel, chineseFontStack, DEFAULT_QUICK_FONTS, normalizeQuickFonts, quickFontCycle, resolveQuickFont, nextQuickFont, type ChineseFontId, type QuickFontMode } from "./lib/chineseFonts";
 import { WritingSettings, DataSettings, SettingsGroup, SettingsRow, SettingsToggle, type ThemePreference } from "./components/SettingsPanels";
 import "./components/SettingsPanels.css";
 import TonePaletteSettings, { normalizeTonePalette, applyTonePalette, type TonePalette } from "./components/TonePaletteSettings";
@@ -42,7 +43,7 @@ interface Settings {
   pinyinScale: number;
   toneColors: boolean;
   tonePalette: TonePalette;
-  randomFonts: ChineseFontId[];
+  quickFonts: ChineseFontId[];
   toneHints: boolean;
   showSandhi: boolean;
   dailyGoal: number;
@@ -82,7 +83,7 @@ const defaultSettings: Settings = {
   pinyinScale: 100,
   toneColors: true,
   tonePalette: {},
-  randomFonts: [],
+  quickFonts: [...DEFAULT_QUICK_FONTS],
   toneHints: false,
   showSandhi: true,
   dailyGoal: DEFAULT_DAILY_GOAL,
@@ -144,11 +145,11 @@ function App() {
   useEffect(() => { localStorage.setItem("chinees.theme", theme); document.documentElement.dataset.appTheme = effectiveTheme; }, [theme, effectiveTheme]);
   const [progress, setProgress] = useState<ProgressMap>(() => loadProgress());
   const [settings, setSettings] = useState<Settings>(() => {
-    const stored = loadSettings(defaultSettings);
+    const { quickFonts, randomFonts, ...stored } = loadSettings({ ...defaultSettings, quickFonts: undefined as unknown, randomFonts: undefined as unknown });
     const scale = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.min(140, Math.max(80, value)) : 100;
     const explorerLevels = Array.isArray(stored.explorerLevels) ? hskLevels.filter(level => stored.explorerLevels?.includes(level)) : null;
     const soundLevels = Array.isArray(stored.soundExplorerLevels) ? hskLevels.filter(level => stored.soundExplorerLevels?.includes(level)) : null;
-    return { ...stored, soundExplorerLevels: soundLevels?.length ? soundLevels : null, explorerLevels: explorerLevels?.length ? explorerLevels : null, scriptMode: stored.scriptMode === "traditional" ? "traditional" : "simplified", dailyGoal: normalizeDailyGoal(stored.dailyGoal), chineseFont: normalizeChineseFont(stored.chineseFont), tonePalette: normalizeTonePalette(stored.tonePalette), hanziScale: scale(stored.hanziScale), pinyinScale: scale(stored.pinyinScale), randomFonts: Array.isArray(stored.randomFonts) ? [...new Set(stored.randomFonts.map(normalizeChineseFont))] : [] };
+    return { ...stored, soundExplorerLevels: soundLevels?.length ? soundLevels : null, explorerLevels: explorerLevels?.length ? explorerLevels : null, scriptMode: stored.scriptMode === "traditional" ? "traditional" : "simplified", dailyGoal: normalizeDailyGoal(stored.dailyGoal), chineseFont: normalizeChineseFont(stored.chineseFont), tonePalette: normalizeTonePalette(stored.tonePalette), hanziScale: scale(stored.hanziScale), pinyinScale: scale(stored.pinyinScale), quickFonts: normalizeQuickFonts(quickFonts ?? (Array.isArray(randomFonts) && randomFonts.length ? randomFonts : DEFAULT_QUICK_FONTS)) };
   });
   setScriptMode(settings.scriptMode);
   const [dailySets, setDailySets] = useState<DailySetMap>(() => loadDailySets());
@@ -176,7 +177,7 @@ function App() {
     document.documentElement.style.setProperty("--pinyin-scale", String(settings.pinyinScale / 100));
     document.documentElement.dataset.toneColorPreference = settings.toneColors ? "on" : "off";
     applyTonePalette(settings.tonePalette);
-    preloadChineseFonts(settings.randomFonts);
+    preloadChineseFonts(settings.quickFonts);
     document.documentElement.dataset.toneHints = settings.toneHints ? "on" : "off";
     document.documentElement.dataset.sandhi = settings.showSandhi ? "on" : "off";
   }, [settings]);
@@ -973,16 +974,19 @@ function ScriptSwitch({ mode, onChange }: { mode: ScriptMode; onChange: (mode: S
   </button>;
 }
 
-type QuickFontMode = "normal" | "longcang" | "kuangcao";
-const quickFontCycle: QuickFontMode[] = ["normal", "longcang", "kuangcao"];
-const quickFontSymbols: Record<QuickFontMode, string> = { normal: "字", longcang: "行", kuangcao: "草" };
+const quickFontSymbols: Record<QuickFontMode, string> = {
+  normal: "字", default: "宋", sans: "黑", wenkai: "楷", fangsong: "仿", yozai: "文",
+  jason1: "手", jason8: "写", kai: "楷", xiaowei: "文", kuaile: "圆", qingke: "黑",
+  longcang: "行", liujian: "草", kuangcao: "草", zhimang: "行", lishu: "隶", seal: "篆",
+};
 
-function QuickFontSwitch({ mode, defaultFont, random, onChange }: { mode: QuickFontMode; defaultFont: ChineseFontId; random: boolean; onChange: (mode: QuickFontMode) => void }) {
-  const next = quickFontCycle[(quickFontCycle.indexOf(mode) + 1) % quickFontCycle.length];
-  const label = (value: QuickFontMode) => value === "normal" ? (random ? "Standaard (wisselend)" : fontLabel(defaultFont)) : fontLabel(value);
+function QuickFontSwitch({ mode, defaultFont, selected, onChange }: { mode: QuickFontMode; defaultFont: ChineseFontId; selected: ChineseFontId[]; onChange: (mode: QuickFontMode) => void }) {
+  const cycle = quickFontCycle(defaultFont, selected);
+  const next = nextQuickFont(mode, defaultFont, selected);
+  const label = (value: QuickFontMode) => value === "normal" ? fontLabel(defaultFont) : fontLabel(value);
   const note = mode === "kuangcao" ? " · traditionele kalligrafische vormen, ook bij vereenvoudigde invoer" : "";
-  const description = "Lettertype: " + label(mode) + note + ". Volgende: " + label(next);
-  return <button type="button" className="display-toggle quick-font-toggle" data-font-mode={mode} aria-label={description} title={description} onClick={() => onChange(next)}>
+  const description = "Lettertype: " + label(mode) + note + (cycle.length > 1 ? ". Volgende: " + label(next) : ". Geen extra lettertypes geselecteerd");
+  return <button type="button" className="display-toggle quick-font-toggle" data-font-mode={mode} aria-label={description} title={description} disabled={cycle.length < 2} onClick={() => onChange(next)}>
     <span className="display-toggle-pill"><span className="script-toggle-symbol" lang="zh" aria-hidden="true">{quickFontSymbols[mode]}</span></span>
   </button>;
 }
@@ -1087,8 +1091,8 @@ function Learn({
   onSaveBookmarkChanges: (wordId: number, selectedIds: string[], pendingLists: CustomWordList[]) => void;
   onExit: () => void;
 }) {
-  const [quickFont, setQuickFont] = useState<QuickFontMode>("normal");
-  useEffect(() => { preloadChineseFonts(["longcang", "kuangcao"]); }, []);
+  const [quickFontChoice, setQuickFont] = useState<QuickFontMode>("normal");
+  const quickFont = resolveQuickFont(quickFontChoice, settings.chineseFont, settings.quickFonts);
   const pinyinInputRef = useRef<HTMLInputElement>(null);
   const meaningInputRef = useRef<HTMLInputElement>(null);
   function navigateWithInputFocus(action: () => void) {
@@ -1484,13 +1488,13 @@ function Learn({
         </button>
       </header>
 
-      <section style={quickFont !== "normal" ? { "--hanzi-font": exerciseFont([quickFont], "") } as React.CSSProperties : settings.randomFonts.length > 1 ? { "--hanzi-font": exerciseFont(settings.randomFonts, exerciseKey(session)) } as React.CSSProperties : undefined} data-exercise-key={exerciseKey(session)} data-writing-hanzi={!session.revealed && needsWriting ? displayWordHanzi(word) : undefined} data-writing-completed={!session.revealed && combined && pending?.writingMistakes ? JSON.stringify(pending.writingMistakes) : undefined} className={`flashcard ${combined ? "combined-card" : ""} ${session.revealed ? "revealed" : ""}`}>
+      <section style={quickFont !== "normal" ? { "--hanzi-font": chineseFontStack(quickFont) } as React.CSSProperties : undefined} data-exercise-key={exerciseKey(session)} data-writing-hanzi={!session.revealed && needsWriting ? displayWordHanzi(word) : undefined} data-writing-completed={!session.revealed && combined && pending?.writingMistakes ? JSON.stringify(pending.writingMistakes) : undefined} className={`flashcard ${combined ? "combined-card" : ""} ${session.revealed ? "revealed" : ""}`}>
         <div className="flashcard-meta">
           <div className="display-controls" role="group" aria-label="Weergave">
             <ToneHintSwitch enabled={settings.toneHints} onChange={onToneHintsChange} disabled={(toneOnly || (flexible && (needsTone || needsPinyin))) && !session.revealed}/>
             <SandhiSwitch enabled={settings.showSandhi} onChange={onSandhiChange}/>
             <ScriptSwitch mode={settings.scriptMode} onChange={onScriptModeChange}/>
-            <QuickFontSwitch mode={quickFont} defaultFont={settings.chineseFont} random={settings.randomFonts.length > 1} onChange={setQuickFont}/>
+            <QuickFontSwitch mode={quickFont} defaultFont={settings.chineseFont} selected={settings.quickFonts} onChange={setQuickFont}/>
           </div>
           <span className="flashcard-hsk-tag">{levelLabel(word.level, word.custom)}</span>
           <button className="card-bookmark-button" type="button" aria-label="Bewaren in lijst" title="Bewaren in lijst" aria-pressed={storedInLists} onClick={openBookmarkSheet}>
@@ -2771,7 +2775,7 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
       <SettingsGroup title="Weergave">
         {row("theme", "theme", themeName)}
         <SettingsToggle label="Vereenvoudigde karakters" description={settings.scriptMode === "traditional" ? "繁體 · Traditioneel" : "简体 · Vereenvoudigd"} checked={settings.scriptMode === "simplified"} onChange={simplified => onChange({ scriptMode: simplified ? "simplified" : "traditional" })}/>
-        {row("fonts", "font", settings.randomFonts.length > 1 ? "Wisselend" : fontLabel(settings.chineseFont))}
+        {row("fonts", "font", fontLabel(settings.chineseFont))}
         {row("size", "size", settings.hanziScale + "% / " + settings.pinyinScale + "%")}
         {row("tones", "tones", settings.toneHints ? "Hints aan" : "Hints uit")}
       </SettingsGroup>
@@ -2822,7 +2826,7 @@ function SettingsView({ settings, theme, onThemeChange, onChange, onToggleLevel,
     {screen === "daily" && <section className="settings-card"><label><span><strong>Woorden per daglijst</strong><small>{settings.dailyGoal}</small></span><input type="range" min="5" max="50" step="5" value={settings.dailyGoal} onChange={event => onChange({ dailyGoal: normalizeDailyGoal(Number(event.target.value)) })}/></label><p className="settings-footnote">Alleen voor nieuwe daglijsten.</p></section>}
     {screen === "practice" && <section className="settings-card"><div className="settings-choice-list">{directions.map(direction => <button type="button" key={direction} aria-pressed={settings.direction === direction} onClick={() => onChange({ direction })}>{directionLabels[direction] || direction}<span>{settings.direction === direction ? "✓" : ""}</span></button>)}</div></section>}
     {screen === "theme" && <section className="settings-card settings-choice-list">{(["system","light","dark"] as const).map(item => <button type="button" key={item} aria-pressed={theme === item} onClick={() => onThemeChange(item)}>{{ system: "Volg systeeminstellingen", light: "Licht", dark: "Donker" }[item]}<span>{theme === item ? "✓" : ""}</span></button>)}</section>}
-    {screen === "fonts" && <ChineseFontSettings value={settings.chineseFont} onChange={chineseFont => onChange({ chineseFont })} randomFonts={settings.randomFonts} onRandomFontsChange={randomFonts => onChange({ randomFonts })}/>}
+    {screen === "fonts" && <ChineseFontSettings value={settings.chineseFont} onChange={chineseFont => onChange({ chineseFont })} quickFonts={settings.quickFonts} onQuickFontsChange={quickFonts => onChange({ quickFonts })}/>}
     {screen === "size" && <section className="settings-card">
       <div className="settings-size-preview"><div className="settings-hanzi-example" lang={scriptLang()}>{displayHanzi("我爱学中文。")}</div><div className="settings-pinyin-example"><TonePinyin hanzi="我爱学中文" pinyin="wǒ ài xué zhōng wén"/></div></div>
       <label><span><strong>Chinese karakters</strong><small>{settings.hanziScale}%</small></span><input type="range" min="80" max="140" step="10" value={settings.hanziScale} onChange={event => onChange({ hanziScale: Number(event.target.value) })}/></label>
@@ -2865,11 +2869,12 @@ function WordSheet({
   onWrite: () => void;
   onNotesChange: (notes: string) => void;
 }) {
-  const [quickFont, setQuickFont] = useState<QuickFontMode>("normal");
+  const [quickFontChoice, setQuickFont] = useState<QuickFontMode>("normal");
+  const quickFont = resolveQuickFont(quickFontChoice, settings.chineseFont, settings.quickFonts);
   const visibleHanzi = displayWordHanzi(word);
   const hanziStyle = {
     "--characters": Math.max([...visibleHanzi].length, 1),
-    ...(quickFont !== "normal" ? { "--hanzi-font": exerciseFont([quickFont], "") } : {}),
+    ...(quickFont !== "normal" ? { "--hanzi-font": chineseFontStack(quickFont) } : {}),
   } as React.CSSProperties;
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -2879,10 +2884,7 @@ function WordSheet({
             <ToneHintSwitch enabled={settings.toneHints} onChange={toneHints => onSettingsChange({ toneHints })}/>
             <SandhiSwitch enabled={settings.showSandhi} onChange={showSandhi => onSettingsChange({ showSandhi })}/>
             <ScriptSwitch mode={settings.scriptMode} onChange={scriptMode => onSettingsChange({ scriptMode })}/>
-            <QuickFontSwitch mode={quickFont} defaultFont={settings.chineseFont} random={false} onChange={mode => {
-              if (mode !== "normal") preloadChineseFonts([mode]);
-              setQuickFont(mode);
-            }}/>
+            <QuickFontSwitch mode={quickFont} defaultFont={settings.chineseFont} selected={settings.quickFonts} onChange={setQuickFont}/>
           </div>
           <span className="level-chip">{levelLabel(word.level)}</span>
           <button type="button" className="sheet-close" style={{ position: "static", justifySelf: "end" }} onClick={onClose} aria-label="Sluiten">×</button>
